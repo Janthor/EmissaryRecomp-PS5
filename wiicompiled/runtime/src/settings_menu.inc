@@ -281,6 +281,33 @@ void WiiRemotesRow(std::vector<MenuRow>& rows) {
                     }});
 }
 
+// The keyboard's layout, stock keys or the B0XX layout's own keys (`choose` takes and saves the other one), and with
+// B0XX its keys.
+void KeyboardLayoutRows(std::vector<MenuRow>& rows, bool b0xx, std::function<void(bool)> choose) {
+    rows.push_back({"Keyboard layout", b0xx ? "B0XX" : "STOCK",
+                    b0xx ? "B0XX (Project M): Mod X / Mod Y for the in-between angles, light and mid shield. Mod X + Mod Y "
+                           "turns the C-buttons into the D-pad."
+                         : "One key per button and stick direction. B0XX is the box controller's layout.",
+                    [b0xx, choose](int) { choose(!b0xx); }});
+    if (!b0xx) return;
+    uint32_t b0xxCount = 0;
+    const s32* b0xxKeys = PADGetB0xxKeyBindings(&b0xxCount);
+    for (uint32_t i = 0; i < b0xxCount; ++i) {
+        const auto input = static_cast<PADB0xxInput>(i);
+        rows.push_back({std::string("Key: ") + PADB0xxInputLabel(input), KeyBindingName(b0xxKeys[i]),
+                        "A or Enter, then press a key or click a mouse button. Backspace clears it.", [input](int step) {
+                            if (step == 0) BeginRebind(RebindKind::KeyboardB0xx, static_cast<uint16_t>(input), PADB0xxInputLabel(input));
+                        }});
+    }
+    rows.push_back({"Reset B0XX keys", "RESET", "Back to the B0XX's default keys (b0xx-ahk's).", [](int step) {
+                        if (step != 0) return;
+                        PADResetB0xxKeyBindings();
+                        uint32_t count = 0;
+                        const s32* defaults = PADGetB0xxKeyBindings(&count);
+                        for (uint32_t i = 0; i < count; ++i) WriteB0xxKey(static_cast<PADB0xxInput>(i), defaults[i]);
+                    }, true, -1, {}, true});
+}
+
 void ControlsRows(std::vector<MenuRow>& rows) {
     const uint32_t port = static_cast<uint32_t>(g_controllerPort);
     const char* name = PADGetName(port);
@@ -316,6 +343,13 @@ void ControlsRows(std::vector<MenuRow>& rows) {
     if (dolphinPort) {
         // Dolphin's settings play this port: the runtime's own keys and buttons below would do nothing.
         WiiRemotesRow(rows);
+        // Its keyboard can play the B0XX keys instead of its keys in Dolphin (Config.toml [gc_keyboard] b0xx_port_N).
+        if (BrawlOnlineCore::DolphinKeyboardPort(static_cast<int>(port))) {
+            KeyboardLayoutRows(rows, BrawlOnlineCore::B0xxOnDolphinPort(static_cast<int>(port)), [port](bool b0xx) {
+                BrawlOnlineCore::SetB0xxOnDolphinPort(static_cast<int>(port), b0xx);
+                RuntimeConfigFile::WriteSetting("gc_keyboard", "b0xx_port_" + std::to_string(port + 1), b0xx ? "true" : "false");
+            });
+        }
         return;
     }
 #endif
@@ -341,36 +375,13 @@ void ControlsRows(std::vector<MenuRow>& rows) {
                         PADSerializeMappings();
                     }});
     if (keys != nullptr) {
-        // The keyboard's layout (Config.toml [gc_keyboard] layout): stock keys, or the B0XX layout's own keys.
+        // Config.toml [gc_keyboard] layout, for every port that plays its own keys.
         const bool b0xx = PADGetKeyboardLayout() == PAD_KEYBOARD_LAYOUT_B0XX;
-        rows.push_back({"Keyboard layout", b0xx ? "B0XX" : "STOCK",
-                        b0xx ? "B0XX (Project M): Mod X / Mod Y for the in-between angles, light and mid shield. Mod X + Mod Y "
-                               "turns the C-buttons into the D-pad."
-                             : "One key per button and stick direction. B0XX is the box controller's layout.",
-                        [b0xx](int) {
-                            PADSetKeyboardLayout(b0xx ? PAD_KEYBOARD_LAYOUT_STOCK : PAD_KEYBOARD_LAYOUT_B0XX);
-                            RuntimeConfigFile::WriteSetting("gc_keyboard", "layout",
-                                                            RuntimeConfigFile::FormatString(b0xx ? "stock" : "b0xx"));
-                        }});
-        if (b0xx) {
-            uint32_t b0xxCount = 0;
-            const s32* b0xxKeys = PADGetB0xxKeyBindings(&b0xxCount);
-            for (uint32_t i = 0; i < b0xxCount; ++i) {
-                const auto input = static_cast<PADB0xxInput>(i);
-                rows.push_back({std::string("Key: ") + PADB0xxInputLabel(input), KeyBindingName(b0xxKeys[i]),
-                                "A or Enter, then press a key or click a mouse button. Backspace clears it.", [input](int step) {
-                                    if (step == 0) BeginRebind(RebindKind::KeyboardB0xx, static_cast<uint16_t>(input), PADB0xxInputLabel(input));
-                                }});
-            }
-            rows.push_back({"Reset B0XX keys", "RESET", "Back to the B0XX's default keys (b0xx-ahk's).", [](int step) {
-                                if (step != 0) return;
-                                PADResetB0xxKeyBindings();
-                                uint32_t count = 0;
-                                const s32* defaults = PADGetB0xxKeyBindings(&count);
-                                for (uint32_t i = 0; i < count; ++i) WriteB0xxKey(static_cast<PADB0xxInput>(i), defaults[i]);
-                            }, true, -1, {}, true});
-            return;
-        }
+        KeyboardLayoutRows(rows, b0xx, [](bool on) {
+            PADSetKeyboardLayout(on ? PAD_KEYBOARD_LAYOUT_B0XX : PAD_KEYBOARD_LAYOUT_STOCK);
+            RuntimeConfigFile::WriteSetting("gc_keyboard", "layout", RuntimeConfigFile::FormatString(on ? "b0xx" : "stock"));
+        });
+        if (b0xx) return;
         for (uint32_t i = 0; i < keyCount; ++i) {
             const auto binding = keys[i];
             rows.push_back({std::string("Key: ") + PADGetButtonName(binding.padButton), KeyBindingName(binding.scancode),
