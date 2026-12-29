@@ -338,7 +338,7 @@ function(mkw_configure_product target)
             dbghelp user32 winmm ws2_32 iphlpapi secur32 crypt32 windowsapp winhttp)
 
         set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)
-    elseif(MKW_PLATFORM_LINUX OR MKW_PLATFORM_MACOS_X86_64)
+    elseif(MKW_PLATFORM_LINUX OR MKW_PLATFORM_MACOS_X86_64 OR MKW_PLATFORM_PS5)
         target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
         if(TARGET mkw::libco)
             target_link_libraries(${target} PRIVATE mkw::libco)

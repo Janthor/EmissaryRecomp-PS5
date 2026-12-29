@@ -43,11 +43,15 @@ add_library(ZLIB::ZLIB ALIAS ps5_zlib)
 file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/ZLIBConfig.cmake"
     "set(ZLIB_FOUND TRUE)\nset(ZLIB_INCLUDE_DIR \"${zlib_include}\")\nset(ZLIB_INCLUDE_DIRS \"${zlib_include}\")\n")
 
+if(NOT PS5_SCE_SYS)
+    set(PS5_SCE_SYS "${PS5_PORT_DIR}/ps5/tests/sce_sys")  # the test title's id; the game's is ps5/sce_sys
+endif()
+
 # One link at a time: PS5_Vulkan's radv-link.sh writes a scratch file under a fixed name in its own folder
 set_property(GLOBAL PROPERTY JOB_POOLS ps5_link=1)
 set(CMAKE_JOB_POOL_LINK ps5_link)
 
 # Every executable is a title: PS5_Vulkan's link, then OUT/<target>.title/<TITLE_ID>/ to upload.
-# All use the test title's id: tools/link-title.sh packages them, and one is uploaded at a time.
+# A build's titles all use PS5_SCE_SYS's id: tools/link-title.sh packages them, and one is uploaded at a time.
 set(CMAKE_CXX_LINK_EXECUTABLE
-    "env PS5_VULKAN_DIR=${PS5_VULKAN_DIR} PS5_PAYLOAD_SDK=${PS5_PAYLOAD_SDK} bash ${PS5_PORT_DIR}/ps5/tools/link-title.sh <TARGET>.title ${PS5_PORT_DIR}/ps5/tests/sce_sys ${PS5_CONSOLE_OBJECT} <OBJECTS> <LINK_LIBRARIES> && cp <TARGET>.title/link/title.elf <TARGET>")
+    "env PS5_VULKAN_DIR=${PS5_VULKAN_DIR} PS5_PAYLOAD_SDK=${PS5_PAYLOAD_SDK} bash ${PS5_PORT_DIR}/ps5/tools/link-title.sh <TARGET>.title ${PS5_SCE_SYS} ${PS5_CONSOLE_OBJECT} <OBJECTS> <LINK_LIBRARIES> && cp <TARGET>.title/link/title.elf <TARGET>")

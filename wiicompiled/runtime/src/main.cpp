@@ -1805,8 +1805,9 @@ int RuntimeMain(int argc, char** argv) {
         // SDL_GPU says why it rejects a Vulkan device only at verbose level.
         SDL_SetHint(SDL_HINT_LOGGING, "gpu=verbose,*=info");
 #elif defined(MKW_PLATFORM_PS5)
-        // Until the console's drivers exist (video: task 3.1, audio: 4.2), SDL's dummies, which only start when named.
-        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        // The port's video driver (ps5/sdl). Until its audio driver exists (task 4.2), SDL's dummy, which only
+        // starts when named.
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5");
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
 #endif
 #if defined(__ANDROID__)
