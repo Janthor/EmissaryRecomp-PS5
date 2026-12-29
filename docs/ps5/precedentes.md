@@ -182,9 +182,22 @@ Leitura de código de 2026-12-29. Os números de `P/docs/PROBE.md` são do autor
 | PS5_MarioGalaxy (Galaxy 1) | `write` direto por chamada (`G1/ps5/compat/src/files.cpp:355`); `rename` no lugar de link físico, que `/data` não tem (`G1/NOTES.md:156`) | Buffer de 1 MiB, descarregado a cada segundo e no fim (`G1/ps5/src/main.cpp:98-131,178`) |
 | Dusklight | O jogo grava setores inteiros de 8 KiB, em uma thread própria (`ref/dusklight-ps5/src/m_Do/m_Do_MemCardRWmng.cpp`, `m_Do_MemCard.cpp:111`) | Só klog |
 
-Nenhum deles resolve o nosso caso no save: o Brawl cria o `collect.vff`, de 14,6 MB, em gravações de 512 bytes. Para o log há dois precedentes, o do Mario Kart e o do Galaxy 1.
+Nenhum deles resolve o nosso caso no save: o Brawl cria o `collect.vff`, de 14,6 MB, em gravações de 512 bytes. Para o log há dois precedentes, o do Mario Kart e o do Galaxy 1. E nenhum escreve no klog a partir da thread do jogo: o Mario Kart não usa o klog, e os outros três passam por `ps5_klog_capture_stderr`, um pipe com uma thread leitora (`P/src/klog.c`).
 
-O que medimos no 14.42 em 2026-12-29, criando o save: 223 `NANDWrite` por segundo no começo e 17 a 18 depois. Cada um fazia dois `write`: a linha de rastro no log e o `fflush` do save. Dessas linhas vieram 21.774 das 22.453 do log. Hipótese não provada: cada `write` pequeno gasta um bloco de 64 KiB do orçamento, porque 18 x 2 x 64 KiB dá 2,2 MiB/s, igual ao teto.
+Medido por nós no 14.42 em 2026-12-29, 500 chamadas de cada (`ps5/src/proof.cpp`):
+
+| Operação | Custo por chamada |
+|---|---|
+| Linha de 80 bytes no klog | 3450 µs |
+| `write` de 80 bytes com `O_APPEND` | 746 µs |
+| `fwrite` de 512 bytes com `fflush` | 838 µs |
+| `fwrite` de 512 bytes sem `fflush` | 18 µs |
+
+O nosso título fazia as três primeiras a cada `NANDWrite`, na thread do jogo: a linha de rastro no klog, a mesma linha no arquivo e o `fflush` do save. Dá cerca de 5 ms, os 223 `NANDWrite` por segundo do começo da criação do save. Eram do rastro 21.774 das 22.453 linhas do log.
+
+Depois o ritmo caiu para 17 a 18 por segundo, sem causa provada. A hipótese é o orçamento de escrita: se cada `write` pequeno gastar um bloco de 64 KiB, 18 x 2 x 64 KiB dá 2,2 MiB/s, igual ao teto.
+
+Regra para o port: a thread do jogo não escreve no klog nem no arquivo de log, e nada descarrega um arquivo a cada gravação pequena.
 
 ### 2.12 Leitura da imagem de disco
 
