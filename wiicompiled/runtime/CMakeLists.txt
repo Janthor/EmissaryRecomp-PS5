@@ -46,6 +46,10 @@ elseif(ANDROID AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     # Cross-built with the NDK. The game is a shared library (libmain.so) that SDL's Android
     # activity loads; see cmake/PublicProducts.cmake.
     set(MKW_PLATFORM_ANDROID TRUE)
+elseif(PS5 AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+    # Cross-built with the payload SDK's prospero.cmake (ps5/tools/build.sh), whose system name is FreeBSD.
+    set(MKW_PLATFORM_PS5 TRUE)
+    add_compile_definitions(MKW_PLATFORM_PS5=1)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64|X86_64|aarch64|arm64|ARM64)$")
     set(MKW_PLATFORM_LINUX TRUE)
 else()
@@ -81,8 +85,8 @@ else()
 endif()
 
 option(MKW_FLAT_MEMORY "Use fixed-address 4 GiB mapping and OS page protections for guest accesses" OFF)
-if(MKW_PLATFORM_SWITCH AND MKW_FLAT_MEMORY)
-    # Horizon has no fixed-address mappings or page-fault handlers for user code.
+if((MKW_PLATFORM_SWITCH OR MKW_PLATFORM_PS5) AND MKW_FLAT_MEMORY)
+    # Horizon has no fixed-address mappings or page-fault handlers for user code, and the PS5 port uses neither.
     set(MKW_FLAT_MEMORY OFF CACHE BOOL "Use fixed-address 4 GiB mapping and OS page protections for guest accesses" FORCE)
 endif()
 
@@ -224,7 +228,8 @@ set_target_properties(mkw_fatfs PROPERTIES UNITY_BUILD OFF)
 # Vendored from upstream (higan-emu/libco @ e18e09d, 2019-10-16, ISC license; valgrind.h is
 # separately BSD-style licensed, see third_party/libco/LICENSE). Windows keeps native Fibers;
 # AArch64 uses the shared assembly backend, avoiding executable data mappings.
-if((MKW_PLATFORM_LINUX AND NOT MKW_TARGET_ARM64) OR MKW_PLATFORM_MACOS_X86_64)
+if((MKW_PLATFORM_LINUX AND NOT MKW_TARGET_ARM64) OR MKW_PLATFORM_MACOS_X86_64
+        OR MKW_PLATFORM_PS5)
     add_library(mkw_libco STATIC third_party/libco/libco.c)
     add_library(mkw::libco ALIAS mkw_libco)
     target_include_directories(mkw_libco PUBLIC third_party/libco)
@@ -1108,6 +1113,9 @@ else()
             target_compile_options(mkw_macos_native_compile PRIVATE ${MKW_BASELINE_ARCH_FLAG})
         endif()
         set_target_properties(mkw_macos_native_compile PROPERTIES UNITY_BUILD OFF)
+    endif()
+    if(MKW_PLATFORM_PS5)
+        include("${CMAKE_CURRENT_LIST_DIR}/../../ps5/cmake/ps5-runtime.cmake")
     endif()
     add_custom_target(mkw_platform_paths_check DEPENDS mkw_platform)
     message(STATUS "Translated product targets disabled (MKW_BUILD_PRODUCTS=OFF)")

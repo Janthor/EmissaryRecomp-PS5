@@ -330,7 +330,7 @@ private:
         if (!ConnectionRetryAllowedLocked()) {
             return false;
         }
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(MKW_PLATFORM_PS5)
         // No Discord client runs on the console.
         RecordFailedConnectionLocked();
         return false;

@@ -45,7 +45,8 @@ inline constexpr bool MkwStateFreeAbiEnabled(uint32_t) noexcept
 #ifndef MKW_OUTLINE_GUEST_OPS
 #define MKW_OUTLINE_GUEST_OPS 0
 #endif
-#if MKW_OUTLINE_GUEST_OPS
+// Clang's PS5 target has no preserve_all: the same code under the default convention there.
+#if MKW_OUTLINE_GUEST_OPS && !defined(MKW_PLATFORM_PS5)
 #define MKW_GUEST_OP_CC __attribute__((preserve_all))
 #else
 #define MKW_GUEST_OP_CC
@@ -57,7 +58,7 @@ inline constexpr bool MkwStateFreeAbiEnabled(uint32_t) noexcept
 // value (x86-64 has no callee-saved XMM registers) and caller-saved GPR had to survive it, so a hot body around an lfs
 // or stfs saved callee-saved GPRs in its prologue and spilled floats around the call. The callees are the same code;
 // only who saves registers changes, so results are identical. Clang on x86-64 only.
-#if defined(__clang__) && defined(__x86_64__)
+#if defined(__clang__) && defined(__x86_64__) && !defined(MKW_PLATFORM_PS5)
 #define MKW_COLD_OP_CC __attribute__((preserve_all))
 #else
 #define MKW_COLD_OP_CC MKW_GUEST_OP_CC

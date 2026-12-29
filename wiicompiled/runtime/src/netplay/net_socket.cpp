@@ -420,6 +420,12 @@ bool HttpPost(const std::string& url, const std::string& body, std::string& resp
     }
     WinHttpCloseHandle(session);
     return ok;
+#elif defined(MKW_PLATFORM_PS5)
+    // A title has no curl to run: the matchmaker's hello is not sent (Phase 6).
+    (void)url;
+    (void)body;
+    (void)response;
+    return false;
 #else
     for (char c : url) {
         if (!std::isalnum(static_cast<unsigned char>(c)) && std::strchr(":/._-", c) == nullptr) return false;
