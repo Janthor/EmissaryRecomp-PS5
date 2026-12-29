@@ -6,6 +6,27 @@ Só o orquestrador edita este arquivo. O ciclo de trabalho está em `.claude/age
 
 Marcas: `[ ]` a fazer, `[~]` em andamento, `[x]` feito, `[!]` bloqueado. "Dep." é a tarefa que precisa terminar antes.
 
+## Retomar daqui
+
+Escrito em 2026-12-29, 13 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
+
+**Pronto:** Brawl jogável no PS5 (Fase 4). Project+ abre e luta a 59,9 fps com 2 lutadores, só com o interpretador. O rollback funciona no console e concorda com o PC, mas é lento. O PS5 lê o adaptador de GameCube.
+
+**Em aberto, nesta ordem, um agente por tarefa:**
+
+1. **5.4, gerenciador de mods:** código no PC, falta o build do PS5 e o console. `planos/5.4-gestor-de-mods.md`, "Onde parou".
+2. **5.5, mods de teste:** falta só o teste do save e a documentação, no mesmo plano.
+3. **4.12 (c), driver do adaptador de GameCube:** falta escrever. `planos/4.12-adaptador-gamecube.md`, passo (c). O teste final precisa da pessoa com o controle na mão.
+4. **6.7, velocidade do quadro refeito:** faltam o amostrador, a afinidade e o título de medidas. `planos/6.7-velocidade.md`.
+
+5.4 e 6.7 usam a mesma pasta de build do PS5 (`wt-4.8-traducao/build/ps5-game`), uma de cada vez.
+
+**No console:** nada aberto. O jogo da pessoa abre no Brawl puro, com o `userdata` dela conferido. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a sonda USB.
+
+**Sem resposta da pessoa:** apagar as nove `shot_*.bmp` antigas da pasta do jogo no console. Não apagar sem isso.
+
+**Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
+
 ## Fase 0: planejamento
 
 - [x] Inventário, Horizon, precedentes, toolchain, portão gráfico
