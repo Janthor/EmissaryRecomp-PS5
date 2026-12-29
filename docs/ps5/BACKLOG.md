@@ -14,16 +14,16 @@ Escrito em 2026-12-29, 19 h. Trocar este bloco a cada marco: a pessoa responsáv
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
-1. **6.7, velocidade do quadro refeito:** JIT e TLS nativa prontos no mesmo título, com os testes dos dois aprovados no console sem o jogo. **Falta medir o jogo**, em dois lançamentos: `BRAWL_JIT=0` e padrão. Os limites estão em `planos/6.7-velocidade.md`, passos d1 e d3.
-   - Título: `wt-6.7f-tls-jogo/build/titulo-6.7f-jogo/PPSA99412`, branch `ps5-6.7f-tls-jogo` (`90e0bd6`), que contém a `ps5-6.7d-jit`. As duas só entram em `ps5` depois da medida.
-   - A rodada das 19:07 de 2026-12-29 não começou porque o console estava em modo repouso (dito pela pessoa responsável); não foi queda. Nada foi escrito nele.
-   - Rodada retomada em seguida pelo `qa`. Registros em `wt-6.7f-tls-jogo/build/qa-6.7f/`. Antes de cada rodada: cópia nova do `userdata` e a trava ligada.
+1. **6.7, velocidade do quadro refeito:** JIT e TLS nativa medidos no jogo em 2026-12-29 e aprovados: o quadro refeito caiu de 4,63 para 3,75 ms, com os mesmos hashes do PC (`planos/6.7-velocidade.md`, "Resultado de d1 e d3 no jogo").
+   - Título: `wt-6.7f-tls-jogo/build/titulo-6.7f-jogo/PPSA99412`, branch `ps5-6.7f-tls-jogo` (`90e0bd6`), que contém a `ps5-6.7d-jit`. Falta o ctest do PC para as duas entrarem em `ps5`.
+   - Falta saber de onde vem o pico de 19,6 ms num avanço refeito com o JIT, e corrigir a linha `jit: on`, que sai mesmo com `BRAWL_JIT=0`.
+   - Antes de cada rodada: cópia nova do `userdata` e a trava ligada. O `userdata` da pessoa tem 14 GB, 8 deles do cartão SD montado, em `Cache`.
 2. **Queda do console por lançamentos seguidos:** segunda vez, às 17:36 de 2026-12-29. No máximo 3 lançamentos por sessão; a regra inteira está em `toolchain.md`, seção 6.
 3. **Congelamento abaixo:** esperar que se repita, com a vigia ligada (`ps5/tests/vigia.py <console> <pasta>`, só leitura). Não há o que corrigir sem uma segunda ocorrência.
 
 A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada vez. Ela está com o título da 6.7f (JIT e TLS nativa, `90e0bd6`), sem a spec do P+; o da 4.12 está em `wt-6.7-velocidade/build/titulo-4.12/`.
 
-**No console:** o título da 4.12 (`eboot.bin` sha256 `5a6ee109…`), com o `userdata` da pessoa: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/`, `-29b/`, `-29c/` e `-29d/` (a última é de antes da rodada da 6.7, conferida por sha256 contra o console depois da queda). A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
+**No console:** o título da 4.12 (`eboot.bin` sha256 `5a6ee109…`), com o `userdata` da pessoa: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/`, `-29b/`, `-29c/`, `-29d/` e `-29e/` (a última, inteira, com 14 GB, é de antes da rodada da 6.7f; o console foi devolvido igual a ela, conferido por sha256). Sobrou no console, nosso, `userdata.teste-6.7f`. A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
 
 **Permissões no console:** em 2026-12-29 a pessoa reabriu o ps5upload com `PS5UPLOAD_MCP_ASK=0`, que desliga os pedidos de confirmação dele, e pediu garantia de que nenhum agente apague nada indevido. **Ninguém mais confirma por nós: vale a regra "O que um agente pode mudar no console", em `toolchain.md`, seção 6**, e ela vai em todo pedido ao `qa`. Se o ps5upload for aberto sem a opção, os pedidos voltam, e um pedido sem resposta conta como falha.
 
