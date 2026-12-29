@@ -46,6 +46,8 @@ std::optional<std::filesystem::path> ExecutablePath() noexcept {
     std::error_code ec;
     const auto resolved = std::filesystem::weakly_canonical(path, ec);
     return ec ? std::filesystem::path(path) : resolved;
+#elif defined(MKW_PLATFORM_PS5)
+    return std::filesystem::path("/app0/eboot.bin");  // a title sees its own folder as /app0
 #elif defined(__ANDROID__)
     return std::nullopt;  // The game is a library inside an APK.
 #elif defined(__linux__)
@@ -115,6 +117,10 @@ std::filesystem::path ApplicationDataDirectory(std::string_view applicationName)
     if (const passwd* user = getpwuid(getuid()); user && user->pw_dir && *user->pw_dir) {
         return std::filesystem::path(user->pw_dir) / "Library" / "Application Support" / applicationName;
     }
+#elif defined(MKW_PLATFORM_PS5)
+    // One title, one folder, and no /data or HOME: the application's name is not part of it.
+    (void)applicationName;
+    return std::filesystem::path("/app0/userdata");
 #elif defined(__ANDROID__)
     // The app's own storage (its external files directory, which a PC can reach over USB) already
     // belongs to this game alone, so it is used as-is rather than gaining an application subfolder.

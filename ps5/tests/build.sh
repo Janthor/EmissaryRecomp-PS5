@@ -42,6 +42,12 @@ for name in host_context_tests lean_window_tests; do
 done
 
 if $host; then
+    # The title's glue: env.txt, the log files, the disc images and the runtime's folders on the console
+    # Of shims.c, only what the test calls is linked: the rest wants the console
+    "$cc" "${flags[@]}" -ffunction-sections -c "$root/ps5/src/shims.c" -o "$out/obj/shims.o"
+    "$cxx" "${flags[@]}" -std=c++20 -DMKW_PLATFORM_PS5=1 -I "$root/ps5/include" "$tests/glue_test.cpp" \
+        "$runtime/src/platform/host_platform.cpp" "$out/obj/shims.o" -Wl,--gc-sections -o "$out/glue_test"
+    "$out/glue_test"
     "$cxx" "$out"/obj/{main,libco,host_context,host_context_tests,fiber_stress_tests,lean_window_tests}.o -o "$out/tests"
     exec "$out/tests"
 fi

@@ -72,8 +72,9 @@ mapfile -t shims < <("$sdk/bin/llvm-nm" --defined-only "$link/shims.o" | sed -n 
 { printf '{\n    local:\n'; printf '        %s;\n' "${shims[@]}"; printf '};\n'; } > "$link/shims.map"
 radv_link_flags+=(--version-script "$link/shims.map")
 for name in "${shims[@]}"; do radv_link_flags+=("--defsym=$name=ps5dl_$name"); done
-# What writes to standard output or error goes to klog (src/console.c, which the caller links)
-for name in printf vprintf fprintf vfprintf puts fputs putchar putc fputc fwrite perror; do
+# src/console.c, which the caller links: what writes to standard output or error goes to klog and
+# the log file, and main starts with its checks
+for name in printf vprintf fprintf vfprintf puts fputs putchar putc fputc fwrite perror main; do
     radv_link_flags+=("--wrap=$name")
 done
 

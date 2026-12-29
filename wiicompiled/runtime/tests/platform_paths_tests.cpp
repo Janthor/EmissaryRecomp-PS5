@@ -17,10 +17,12 @@ int main() {
     }
 
     const auto userData = RuntimePlatform::ApplicationDataDirectory("WiiCompiledPlatformPathsTest");
+#if !defined(MKW_PLATFORM_PS5)  // one title, one folder: the application's name is not part of it
     if (userData.filename() != "WiiCompiledPlatformPathsTest") {
         std::cerr << "application-data directory lost its application name: " << userData << '\n';
         return 1;
     }
+#endif
     if (RuntimePlatform::LogDirectory("WiiCompiledPlatformPathsTest") != userData / "Logs") {
         std::cerr << "log directory is not derived from application data\n";
         return 1;
