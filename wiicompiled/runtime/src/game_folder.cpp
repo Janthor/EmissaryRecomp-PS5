@@ -3,6 +3,9 @@
 #include "dvd_root.h"
 #include "runtime_config.h"
 #include "runtime_log.h"
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_disc.h"
+#endif
 
 #include <fstream>
 
@@ -168,6 +171,19 @@ bool EnsureConfigured() {
     if (!configured.empty() && Problem(configured).empty()) {
         return true;
     }
+#if defined(MKW_PLATFORM_PS5)
+    // No picker and no launcher on the console: the player puts the image in /app0/disc.
+    for (const fs::path& image : Ps5::DiscImages()) {
+        const std::string problem = Problem(image);
+        if (problem.empty()) {
+            RuntimeConfigFile::UseDvdRootForThisRun(image);
+            RT_LOGF(RT_TAG_RUNTIME, "disc image: %s\n", RuntimeConfigFile::PathToUtf8(image).c_str());
+            return true;
+        }
+        RT_LOGF(RT_TAG_RUNTIME, "disc image %s: %s\n", RuntimeConfigFile::PathToUtf8(image).c_str(), problem.c_str());
+    }
+    RT_LOGF(RT_TAG_RUNTIME, "no usable disc image in /app0/disc\n");
+#endif
 #if defined(_WIN32)
     // A program that runs unseen (AURORA_HIDDEN_WINDOW, Brawl Online's game switch snapshot maker) asks
     // nobody: its question box came up over whatever the player was doing, again each time the launcher

@@ -222,6 +222,56 @@ elseif(N3DS)
     (void)isConformant;
 #endif
 ]==])
+  # PlayStation 5: a video driver of its own, ps5/sdl/SDL_ps5video.c at the root of the port, with Vulkan on the RADV
+  # the title links. PS5 is what the payload SDK's toolchain sets; PS5_PORT_DIR comes from ps5/tools.
+  _aurora_sdl3_replace("${sdl_source_dir}/CMakeLists.txt" "PS5 video driver"
+[==[# General SDL subsystem options, valid for all platforms
+]==]
+[==[if(PS5 AND SDL_VIDEO)
+  sdl_compile_definitions(PRIVATE SDL_VIDEO_DRIVER_PS5)
+  sdl_sources("${PS5_PORT_DIR}/ps5/sdl/SDL_ps5video.c")
+  set(HAVE_SDL_VIDEO TRUE)
+  set(SDL_VIDEO_VULKAN 1)
+  set(HAVE_VULKAN TRUE)
+endif()
+
+# General SDL subsystem options, valid for all platforms
+]==])
+  _aurora_sdl3_replace("${sdl_source_dir}/src/video/SDL_sysvideo.h" "PS5 video driver (declaration)"
+[==[extern VideoBootStrap PS2_bootstrap;
+]==]
+[==[extern VideoBootStrap PS2_bootstrap;
+extern VideoBootStrap PS5_bootstrap;
+]==])
+  _aurora_sdl3_replace("${sdl_source_dir}/src/video/SDL_video.c" "PS5 video driver (registration)"
+[==[#ifdef SDL_VIDEO_DRIVER_PS2
+    &PS2_bootstrap,
+#endif
+]==]
+[==[#ifdef SDL_VIDEO_DRIVER_PS5
+    &PS5_bootstrap,
+#endif
+#ifdef SDL_VIDEO_DRIVER_PS2
+    &PS2_bootstrap,
+#endif
+]==])
+  # The PS5's one driver, RADV, reports no conformance version either. Added above the Horizon patch's text, which
+  # must stay whole for that patch to know it is applied.
+  _aurora_sdl3_replace("${sdl_source_dir}/src/gpu/vulkan/SDL_gpu_vulkan.c" "PS5: accept RADV"
+[==[#if !defined(__SWITCH__)
+    if (!isConformant) {]==]
+[==[#ifdef __PROSPERO__
+    isConformant = true;
+#endif
+#if !defined(__SWITCH__)
+    if (!isConformant) {]==])
+  _aurora_sdl3_replace("${sdl_source_dir}/src/dynapi/SDL_dynapi.h" "PS5: no dynamic API"
+[==[#elif defined(SDL_PLATFORM_NGAGE)
+]==]
+[==[#elif defined(__PROSPERO__)
+#define SDL_DYNAMIC_API 0 // a title links SDL statically and has no other to load
+#elif defined(SDL_PLATFORM_NGAGE)
+]==])
   # The dummy filesystem's fallback would collide with the POSIX file operations' getcwd one.
   _aurora_sdl3_replace("${sdl_source_dir}/src/filesystem/dummy/SDL_sysfilesystem.c" "Horizon: POSIX current directory"
 [==[char *SDL_SYS_GetCurrentDirectory(void)
