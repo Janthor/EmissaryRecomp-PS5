@@ -2454,6 +2454,14 @@ void InitializeRuntimeSettings() noexcept {
     if (FirstTimeSettingsOpen()) RT_LOGF(RT_TAG_CONFIG, "first-time settings: shown on the title card\n");
     PADBlockInput(false);
     InputBindings::SetInputBlocked(false);
+#if defined(MKW_PLATFORM_PS5)
+    // The menu has no keyboard rows here: a keyboard pad left on in a userdata folder from a PC would take its port
+    // from the DualSense with no way back.
+    for (uint32_t port = 0; port < PAD_MAX_CONTROLLERS; ++port) {
+        uint32_t count = 0;
+        if (PADGetKeyButtonBindings(port, &count) != nullptr) PADSetKeyboardActive(port, FALSE);
+    }
+#endif
 }
 
 void HandleEvents(const AuroraEvent* events) noexcept {

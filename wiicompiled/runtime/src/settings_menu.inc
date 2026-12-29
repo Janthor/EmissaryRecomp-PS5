@@ -105,6 +105,7 @@ void GraphicsRows(std::vector<MenuRow>& rows) {
     // Most used first: the first 8 rows show without scrolling. Display, Quality, Resolution and Frame rate (with V-Sync,
     // which follows it) are what most players change; picture adjustments and the rows for a GPU that draws the game
     // wrong come last.
+#if !defined(MKW_PLATFORM_PS5)  // one screen, which the console's video driver fills
     static constexpr const char* kModes[] = {"WINDOW", "BORDERLESS", "FULLSCREEN"};
     g_displayMode = static_cast<int>(aurora_get_display_mode());
     rows.push_back({"Display", kModes[std::clamp(g_displayMode, 0, 2)], "F11 also switches between a window and fullscreen.",
@@ -114,6 +115,7 @@ void GraphicsRows(std::vector<MenuRow>& rows) {
                         RuntimeConfigFile::SetDisplayMode(std::string(kDisplayModeConfigNames[static_cast<size_t>(g_displayMode)]));
                     }});
     MonitorRow(rows);
+#endif
     QualityRow(rows);
     int res = 0;
     for (size_t i = 0; i < kResolutions.size(); ++i) if (std::fabs(kResolutions[i].scale - g_resolutionScale) < 0.001f) res = static_cast<int>(i);
@@ -151,7 +153,9 @@ void GraphicsRows(std::vector<MenuRow>& rows) {
                             RuntimeConfigFile::SetFrameInterpolationMode(g_framePredict ? "predict" : "interpolate");
                         }});
     }
+#if !defined(MKW_PLATFORM_PS5)  // the console's driver only has FIFO
     VSyncRow(rows);
+#endif
     const DisplaySettings::Settings display = DisplaySettings::Latest();
     int aspect = 0;
     for (size_t i = 0; i < kAspects.size(); ++i) if (kAspects[i].mode == display.aspect) aspect = static_cast<int>(i);
@@ -179,6 +183,7 @@ void GraphicsRows(std::vector<MenuRow>& rows) {
                         aurora_set_skip_unready_pipelines(g_skipUnreadyPipelines);
                         RuntimeConfigFile::SetSkipUnreadyPipelines(g_skipUnreadyPipelines);
                     }});
+#if !defined(MKW_PLATFORM_PS5)  // one graphics API, one driver, no file manager
     // Takes effect at the next start: the renderer is chosen once.
 #if defined(_WIN32)
     static const std::vector<std::pair<const char*, const char*>> kApis = {{"auto", "AUTOMATIC"}, {"d3d12", "DIRECT3D 12"}, {"vulkan", "VULKAN"}};
@@ -205,6 +210,7 @@ void GraphicsRows(std::vector<MenuRow>& rows) {
                     }});
     rows.push_back({"HD texture packs", "OPEN FOLDER", "Put a pack's RSBE01 folder (Dolphin's layout) in here, then restart.",
                     [](int step) { if (step == 0) OpenFolder(RuntimeConfigFile::ApplicationDataDirectory() / "texture_replacements"); }});
+#endif
 }
 
 // Looks that change the game's own: the CRT filter (with Locals Mode's crowd), the outlines around the characters and
@@ -319,6 +325,7 @@ void ControlsRows(std::vector<MenuRow>& rows) {
         return;
     }
 #endif
+#if !defined(MKW_PLATFORM_PS5)  // no keyboard or mouse on the console
     uint32_t keyCount = 0;
     auto* keys = PADGetKeyButtonBindings(port, &keyCount);
     rows.push_back({"Keyboard and mouse", OnOff(keys != nullptr), "Use the keyboard as this player's controller instead of a pad.",
@@ -389,6 +396,7 @@ void ControlsRows(std::vector<MenuRow>& rows) {
         }
         return;
     }
+#endif
     // The controller's buttons: which of its buttons is each GameCube button. A layout swaps the face buttons at once.
     const bool padHere = PADGetIndexForPort(port) >= 0;
     uint32_t count = 0;
@@ -439,7 +447,9 @@ void ControlsRows(std::vector<MenuRow>& rows) {
                             if (step == 0) BeginRebind(RebindKind::Controller, padButton, kControllerButtons[i].label);
                         }, padHere});
     }
+#if !defined(MKW_PLATFORM_PS5)  // no Bluetooth HID for applications on the PS5
     WiiRemotesRow(rows);
+#endif
 }
 
 void GameplayRows(std::vector<MenuRow>& rows) {
@@ -486,11 +496,18 @@ void CheatRows(std::vector<MenuRow>& rows) {
                             if (!Gecko::SetCheatEnabled(i, !list[i].enabled)) Flash(Gecko::CheatProblem());
                         }, available});
     }
+#if defined(MKW_PLATFORM_PS5)  // no file manager: the file is copied to the console from a PC
+    (void)needValues;
+    if (rows.empty())
+        rows.push_back({"No cheats yet", "", "Gecko codes go in userdata/Cheats/RSBE01.ini on the console; they show up the next time the game is opened.",
+                        [](int) {}, false});
+#else
     rows.push_back({"Add cheats", "OPEN FILE",
                     (needValues > 0 ? std::to_string(needValues) + " more codes in the file need values filled in (XXXXXXXX). " : std::string()) +
                     "Gecko codes in Dolphin's format: a $Name line, then its code lines; a Dolphin RSBE01.ini can be pasted in as it is. "
                     "Restart after editing.",
                     [](int step) { if (step == 0) OpenFolder(std::filesystem::u8path(Gecko::CheatFile()).parent_path()); }});
+#endif
 }
 
 std::vector<std::string> SdBuilds() {
@@ -561,6 +578,7 @@ void ModRows(std::vector<MenuRow>& rows) {
                         RuntimeConfigFile::SetModsSdCodes(choices[static_cast<size_t>(Cycle(index, step, static_cast<int>(choices.size())))]);
                         g_menu.restartNeeded = true;
                     }});
+#if !defined(MKW_PLATFORM_PS5)  // no folder to pick or open on the console
     const int copying = g_menu.modCopy.load();
     rows.push_back({"Add a mod", copying >= 0 ? "COPYING " + std::to_string(copying) : "CHOOSE FOLDER",
                     g_menu.modResult.empty() ? "Pick the folder a mod's Wii download was extracted to. It goes onto the SD card."
@@ -579,6 +597,7 @@ void ModRows(std::vector<MenuRow>& rows) {
                     [](int step) { if (step == 0) OpenFolder(RuntimeConfigFile::ApplicationDataDirectory() / "mods"); }});
     rows.push_back({"Code mods", "OPEN", "Recompiled code mods (UserData\\recomp_mods): new behaviour, not just files.",
                     [](int step) { if (step == 0) OpenFolder(RuntimeConfigFile::ApplicationDataDirectory() / "recomp_mods"); }});
+#endif
 }
 
 void SystemRows(std::vector<MenuRow>& rows) {
@@ -586,6 +605,7 @@ void SystemRows(std::vector<MenuRow>& rows) {
     rows.push_back({"Version", BRAWL_VERSION,
                     update.empty() ? "You have the latest version." : "Version " + update + " is out: Update below installs it.",
                     [](int) {}});
+#if !defined(MKW_PLATFORM_PS5)  // no updater, no folder to open, and a title can't start a process to restart itself
     if (!update.empty()) {
         rows.push_back({"Update to " + update, "INSTALL", "Downloads it and restarts the game. Your saves, settings, mods and disc stay.",
                         [](int step) { if (step == 0 && !Updates::Install()) Flash("Couldn't start the updater."); }});
@@ -594,6 +614,7 @@ void SystemRows(std::vector<MenuRow>& rows) {
                     [](int step) { if (step == 0) OpenFolder(RuntimeConfigFile::ApplicationDataDirectory() / "Saves"); }});
     rows.push_back({"Restart the game", "RESTART", "Starts Brawl again, to apply changes that need it.",
                     [](int step) { if (step == 0) NetplayStart::RestartGame(); }});
+#endif
 }
 
 // Brawl Online's build plays Project+ online only, started and updated by Brawl Online's launcher: no recomp netplay
@@ -604,6 +625,8 @@ bool TabShown(int tab) {
 #if MKW_BRAWL_ONLINE_CORE
     return tab == kTabResume || tab == kTabGraphics || tab == kTabAudio || tab == kTabControls || tab == kTabFun ||
            tab == kTabQuit;
+#elif defined(MKW_PLATFORM_PS5)
+    return tab != kTabOnline;  // no online play yet (phase 6)
 #else
     (void)tab;
     return true;
@@ -634,7 +657,7 @@ std::vector<MenuRow> TabRows(int tab) {
 #endif
     default: break;
     }
-#if !MKW_BRAWL_ONLINE_CORE
+#if !MKW_BRAWL_ONLINE_CORE && !defined(MKW_PLATFORM_PS5)  // no restart from the game on the PS5
     if (g_menu.restartNeeded && (tab == kTabMods || tab == kTabControls || tab == kTabGraphics))
         rows.push_back({"Restart now", "RESTART", "Some changes here take effect after a restart.",
                         [](int step) { if (step == 0) NetplayStart::RestartGame(); }});
