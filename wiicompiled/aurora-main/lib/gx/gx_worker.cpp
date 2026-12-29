@@ -5,6 +5,9 @@
 #include "gx.hpp"
 #include "../gfx/common.hpp"
 #include "../internal.hpp"
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_profile.h"
+#endif
 
 #include <array>
 #include <atomic>
@@ -416,6 +419,9 @@ void run_items(Batch& batch, std::unique_lock<std::recursive_mutex>& batchLock) 
 
 void thread_main() {
   t_onGx = true;
+#if defined(MKW_PLATFORM_PS5)
+  ps5_affinity_gx();
+#endif
 #if defined(__linux__)
   pthread_setname_np(pthread_self(), "aurora-gx");
 #endif

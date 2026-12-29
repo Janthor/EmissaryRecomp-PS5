@@ -19,6 +19,9 @@
 #include "gekkonet.h"
 #include "hle_stubs.h"
 #include "g3d_native.h"
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_profile.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -1071,12 +1074,18 @@ void RunLoop(CpuContext* ctx,GuestFunction gameProc) {
             VI_HLE_SetKeepDisplayCopy(!session.resimulating && lightLastBefore);
             Phase(kPhaseAdvance|uint64_t(advanceIndex&0xff)<<8|uint64_t(advanceCount&0xff)<<16);
             inAdvance=true;AttribReset();
+#if defined(MKW_PLATFORM_PS5)
+            ps5_sampler_resim(session.resimulating);
+#endif
             g3dn::SetDrawSuppressed(light);
             {
                 ResimHide hide(hiddenAdvance && HideLevel()==1);
                 AnchorPads(false);gameProc(ctx);
                 WaitForResourceLoads(ctx);
             }
+#if defined(MKW_PLATFORM_PS5)
+            ps5_sampler_resim(0);
+#endif
             g3dn::SetDrawSuppressed(false);
             lightLastBefore=lightLast;
             VI_HLE_SetKeepDisplayCopy(false);

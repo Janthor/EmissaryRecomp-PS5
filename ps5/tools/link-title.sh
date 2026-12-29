@@ -71,9 +71,20 @@ if [[ ${PS5_RADV:-1} != 0 ]]; then
     own+=("$link/videoout.o")
 fi
 
+# Where threads run and the sampler, both off without their env.txt variables (src/affinity.c, src/sampler.c)
+for source in affinity sampler; do
+    cc -std=c11 -O2 -g1 -fno-omit-frame-pointer -c "$tools/../src/$source.c" -o "$link/$source.o"
+    own+=("$link/$source.o")
+done
+
 # shellcheck source=/dev/null
 source "$vulkan/tools/radv-link.sh"
 radv_link_recipe "$vulkan" "$sdk" "$archive"
+# src/affinity.c stands in front of the platform's pthread_create wrap, which a copy of the archive renames
+platform=$link/libps5platform.a
+"$sdk/bin/llvm-objcopy" --redefine-sym __wrap_pthread_create=ps5_platform_pthread_create \
+    "$sdk/target/lib/libps5platform.a" "$platform"
+radv_link_inputs=("${radv_link_inputs[@]/#"$sdk/target/lib/libps5platform.a"/$platform}")
 # libc names that no module a title loads exports: src/shims.c answers each as ps5dl_<name>.
 # They stay local, because the title converter refuses exports.
 mapfile -t shims < <("$sdk/bin/llvm-nm" --defined-only "$link/shims.o" | sed -n 's/.* T ps5dl_//p')

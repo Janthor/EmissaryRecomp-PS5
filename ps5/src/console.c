@@ -30,6 +30,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../include/ps5_profile.h"
 #include "boot.h"
 
 int sceSystemServiceHideSplashScreen(void);
@@ -270,6 +271,7 @@ console_start(void)
    else
       printf("boot: log /app0/userdata/logs/emissary.log\n");
    boot_env_load("/app0/env.txt");
+   ps5_affinity_start();
 }
 
 /* link-title.sh wraps main */
