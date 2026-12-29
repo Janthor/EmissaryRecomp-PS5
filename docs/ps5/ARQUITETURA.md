@@ -100,7 +100,7 @@ O netplay exige que PS5 e PC calculem igual.
 - `pthread_create` passa pela `libps5platform`: pilha de 2 MiB em memória direta, em vez de 64 KiB. A thread principal do título também tem 2 MiB; no PC, o jogo usa 136 KiB dela.
 - A thread do jogo não escreve no klog nem em arquivo de log: uma linha de 80 bytes custa 3,45 ms no klog e 0,75 ms no arquivo (`precedentes.md`, seção 2.11). Uma thread própria faz as duas coisas.
 - As CPUs 2k e 2k+1 são o mesmo núcleo, e a 12 fica sozinha. As CPUs 0 a 7 dividem um L3 de 4 MiB, e as 8 a 12, outro. Uma linha de cache vai e volta em 58 ns dentro do grupo e em 470 ns entre grupos. Fixar threads funciona, de 0 a 12. Medido em 2026-12-29.
-- TLS é emulada: 4,3 ns por acesso no console, contra quase zero no PC, e 7,1% do quadro refeito no P+ (6.7).
+- TLS é emulada: cerca de 4 ns por acesso no console, contra quase zero no PC, e 7,1% do quadro refeito no P+ (6.7). **A nativa funciona num título instalado e não custa nada** (medido em 2026-12-29, `ps5/tests/tls_probe.cpp`); falta levá-la ao jogo. O alinhamento máximo é 32 bytes: acima disso o console recusa o título.
 
 ### 2.8 Mods sem JIT (reaberta em 2026-12-29)
 
