@@ -109,7 +109,7 @@ Medido em 2026-12-29: três execuções iguais em todas as colunas, em 9838 retr
 
 ### Recompilar
 
-- Qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo.
+- No PC, qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo. No build do PS5, não (seção 5).
 - O upstream não ligava sem o core do Brawl Online, que é o padrão (`--brawl-online=off`): 42 símbolos indefinidos, com GNU ld e com lld. Corrigido em `brawl_online_core.cpp`, com respostas vazias quando `MKW_BRAWL_ONLINE_CORE` não existe. O build com o core só passou por checagem de sintaxe.
 
 ## 5. Build para PS5
@@ -162,7 +162,11 @@ ps5/tools/build-game.sh "<disco.rvz>"    # título em build/ps5-game/native/WiiC
 Traduz em `build/ps5-game/translate` e compila em `build/ps5-game/native`. Medido em 2026-12-29, 4 jobs: 616 s do zero, pico de 5,0 GB de RAM; só religar, 80 s.
 
 - `.text` tem 161,4 MB e `.rodata`, 45,1 MB. A imagem na memória ocupa 246,8 MiB, e o `eboot.bin`, 245 MB.
-- O tradutor em .NET com GC de servidor estoura a RAM do PC. O script usa `DOTNET_gcServer=0`.
+- O tradutor em .NET com GC de servidor estoura a RAM do PC. O script usa `DOTNET_gcServer=0`, `DOTNET_gcConcurrent=0` e `DOTNET_GCConserveMemory=9`.
+- O script só traduz de novo quando muda o disco, o tradutor, o projeto, `tools/build.py` ou o que o tradutor lê de `runtime/src` (`ps5/tools/translate.py`): registros de funções nativas, `MKW_NATIVE_BODY`, declarações `func_X_eabi` e a assinatura e o corpo das funções registradas. Mexer no corpo de uma função registrada traduz de novo, mesmo sem mudar o registro. Com a tradução em dia, o `dotnet` não é iniciado.
+- Se `wiicompiled/translator/src` mudar (upstream), qualquer mudança em `runtime/src` volta a traduzir. `ps5/tools/test-translate.py` falha e mostra o hash novo, a gravar depois de conferir o que o tradutor lê.
+- Neste PC, a pasta de build em uso é `wt-4.8-traducao/build/ps5-game`, na raiz de trabalho: passe-a como `OUT_DIR`, de qualquer worktree. Do zero, sem traduzir, são 481 s. A tradução inteira precisa de cerca de 5 GB livres.
+- O título compila o `ps5/` de uma cópia em `OUT_DIR/port`. Outra worktree pode compilar na mesma pasta, sem recompilar o que não mudou. Precisa de `rsync`.
 - O `ninja` não religa quando só mudam os scripts de link ou os shims. Apague o alvo `WiiCompiled` antes.
 - Os símbolos para resolver o endereço de uma falha ficam em `WiiCompiled.title/link/title.elf`.
 
