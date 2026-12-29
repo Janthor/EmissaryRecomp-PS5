@@ -104,7 +104,13 @@ load_png_file(const std::filesystem::path& path) noexcept {
 }
 // Runtime UI helper: decode a PNG to tightly packed RGBA8 (free with std::free).
 extern "C" uint8_t* aurora_load_png_rgba(const char* path, uint32_t* width, uint32_t* height) {
+#if defined(MKW_PLATFORM_PS5)
+  // A title's fopen does not open a relative path: the runtime's startup/ art is named from the title's folder.
+  // An absolute path replaces "/app0".
+  auto tex = aurora::gfx::png::load_png_file(std::filesystem::path("/app0") / std::filesystem::u8path(path));
+#else
   auto tex = aurora::gfx::png::load_png_file(std::filesystem::u8path(path));
+#endif
   if (!tex || tex->data.size() == 0) return nullptr;
   auto* out = static_cast<uint8_t*>(std::malloc(tex->data.size()));
   if (!out) return nullptr;
