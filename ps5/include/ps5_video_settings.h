@@ -14,7 +14,7 @@ constexpr std::array<int, 3> kHeights = {1080, 1440, 2160};  // the sizes the co
 
 struct Settings {
     int height = 1080;  // a console set to 1080p, as for VRR, only scales a larger picture down again
-    int hz = 120;       // taken where the console and the screen offer it
+    int hz = 60;        // the default; 120 is the player's choice in the menu, where the console and the screen take it
 };
 
 // A value that is not one of the menu's is the default.

@@ -110,7 +110,8 @@ void Ps5Texts(std::vector<MenuRow>& rows) {
     const std::string confirm = Ps5ConfirmIsCircle() ? "Circle" : "Cross";
     for (MenuRow& row : rows) {
         if (row.label == "Frame rate" && Ps5ScreenAt60Hz()) {
-            row.hint = "The screen is at 60 Hz: frames above 60 do not show. The game itself runs at 60.";
+            row.hint = "The screen is at 60 Hz: frames above 60 do not show. For more, set Screen to 120 HZ and open the "
+                       "game again. The game itself runs at 60.";
         } else if (row.label == "Mute") {
             row.hint = "Silences the game.";
         } else if (row.label == "Aspect ratio" && row.hint.rfind("Switching", 0) == 0) {
