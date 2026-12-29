@@ -27,7 +27,7 @@
 #include <unistd.h>
 #endif
 
-#if defined(__linux__) && defined(__x86_64__)
+#if MKW_JIT_DWARF_UNWIND
 #include <unwind.h>
 extern "C" {
 void __register_frame(const void* fde);
@@ -335,6 +335,9 @@ constexpr int kDirectFrameOffset = 40;
 // Windows: block level 48 bytes under it (WinFrames, jit_x64.h: the shadow space, the return slot, the return address)
 const int kBlockLevel = kDirectCalls ? kWinBlockFrame : 0;
 const int kOutAtBlock = kBlockLevel + kOutLinkSlot;
+#elif defined(MKW_JIT_OPTIONAL_CALLS)
+int kBlockLevel = 0;  // both set with kDirectCalls (BuildShared)
+int kOutAtBlock = kOutLinkSlot;
 #else
 constexpr int kBlockLevel = kDirectCalls ? 16 : 0;
 constexpr int kOutAtBlock = kBlockLevel + kOutLinkSlot;  // the out slot seen from block level
@@ -347,8 +350,9 @@ static_assert(offsetof(DirectEnterState, insnCount) == 0, "exitReturn loads insn
 static_assert(sizeof(FastEntrySlot) == 16 && offsetof(FastEntrySlot, pc) == 0 && offsetof(FastEntrySlot, jitChecked) == 8);
 static_assert(kFastEntrySlots == 2048, "subCall hash shift assumes 2048 slots");
 
-#if defined(__linux__) && defined(__x86_64__)
-// A DWARF .eh_frame record (CIE + FDE + 0 terminator) describing one constant frame over a range of code, on Linux x86-64:
+#if MKW_JIT_DWARF_UNWIND
+// A DWARF .eh_frame record (CIE + FDE + 0 terminator) describing one constant frame over a range of code, on Linux x86-64
+// and the PS5:
 // CFA = rsp + cfa, the return address at CFA - ra, and with `saved` rbp, rbx, r12 ... r15 at CFA - 16 ... CFA - 56 (the enter
 // trampolines' pushes). Registered once per 2 MiB executable chunk (blocks: kBlock) and per range of the shared code.
 struct EhFrameRecord {
@@ -360,12 +364,12 @@ struct EhFrameRecord {
     static constexpr Shape kTrampoline{8 + 6 * 8 + kTrampolineFrame, 8, true};
     static constexpr Shape kRoutine{16, 8, false};     // a routine called from block level that has pushed 8 bytes
     alignas(8) uint8_t bytes[96];
-    bool registered = false;
+    const uint8_t* given = nullptr;  // what __register_frame was given
 
     // `personality`: a personality routine for the frames (augmentation "zP", an absolute pointer; FDEs then carry an empty
     // augmentation, which their padding byte already is).
     void Register(const void* base, size_t size, Shape shape = kBlock, const void* personality = nullptr) {
-        if (registered || base == nullptr || size == 0) return;
+        if (!kDirectCalls || given != nullptr || base == nullptr || size == 0) return;  // no direct calls: nothing unwinds
         std::memset(bytes, 0, sizeof(bytes));
         // CIE: length, id 0, version 1, augmentation "" (or "zP"), code alignment 1, data alignment -8, return address register
         // 16 (rip)
@@ -413,12 +417,16 @@ struct EhFrameRecord {
         std::memcpy(fde + 8, &pcBegin, 8);
         std::memcpy(fde + 16, &pcRange, 8);
         // fde + 24 .. 27: padding (nops), fde + 28 .. 31: the terminator
-        __register_frame(bytes);
-        registered = true;
+#if defined(MKW_PLATFORM_PS5)
+        given = fde;  // LLVM's libunwind takes one FDE, libgcc the whole section
+#else
+        given = bytes;
+#endif
+        __register_frame(given);
     }
 
     ~EhFrameRecord() {
-        if (registered) __deregister_frame(bytes);
+        if (given != nullptr) __deregister_frame(given);
     }
 };
 
@@ -586,7 +594,7 @@ struct Shared {
     const void* cellPromote = nullptr;      // a call cell's entry to the front (kDirectCalls)
     const void* exitPending = nullptr;
     const void* staleCount = nullptr;   // rcx = a block's StaleCell: counts the failure, at the threshold asks for the block's stub
-#if defined(__linux__) && defined(__x86_64__)
+#if MKW_JIT_DWARF_UNWIND
     std::unique_ptr<EhFrameRecord> ehFrame[3];
 #elif defined(_WIN32) && defined(__x86_64__)
     WinTable winTable;  // in the region, after the code (WinFrames)
@@ -641,6 +649,12 @@ void JitLiftContinue(Frame* f, uint64_t statusAndNext, JitLink* link, const void
 void NoteLiftEntry(const void* returnTo, uint32_t entry);
 
 bool BuildShared() {
+#if defined(MKW_JIT_OPTIONAL_CALLS)
+    const char* const direct = std::getenv("BRAWL_JIT_DIRECT_CALLS");
+    kDirectCalls = direct == nullptr || *direct != '0';
+    kBlockLevel = kDirectCalls ? 16 : 0;
+    kOutAtBlock = kBlockLevel + kOutLinkSlot;
+#endif
     Shared& s = g_shared;
     s.region = JitExecMemory::Allocate(kWin64 ? 16384 : 8192);
     if (!s.region) return false;
@@ -1166,7 +1180,7 @@ bool BuildShared() {
         a.ready();
         s.enter = reinterpret_cast<EnterFn>(const_cast<uint8_t*>(enterAt));
         s.enterDirect = reinterpret_cast<EnterDirectFn>(const_cast<uint8_t*>(enterDirectAt));
-#if defined(__linux__) && defined(__x86_64__)
+#if MKW_JIT_DWARF_UNWIND
         // the trampolines (what matters is where their call of the first block returns), the bctrl routine (its call of the
         // callee), and the code that runs at block level
         for (auto& r : s.ehFrame) r = std::make_unique<EhFrameRecord>();
@@ -2362,7 +2376,7 @@ struct JitCodeCache {
         faultChunks.clear();
         faultChunk = nullptr;
     }
-#if defined(__linux__) && defined(__x86_64__)
+#if MKW_JIT_DWARF_UNWIND
     std::vector<std::unique_ptr<x64::EhFrameRecord>> ehFrames;
     void SyncUnwind() {
         const auto& chunks = arena.Chunks();
@@ -2964,7 +2978,7 @@ const void* MakeThunk(const JitCallTarget* t, ThunkKind kind) noexcept {
     }
 }
 
-#if defined(__linux__) && defined(__x86_64__)
+#if MKW_JIT_DWARF_UNWIND
 // A bctrl's call of the patched function t with a host call (Linux x86-64): jit_subcall for t alone, its constants in the code, so that
 // its call of the callee's block (`call r8`, the block from the thread's fast-entry table) serves one target, not every patched
 // callee of every bctrl (~0.15k mispredicts per update at jit_subcall's), and its other branches are direct. The same stack and

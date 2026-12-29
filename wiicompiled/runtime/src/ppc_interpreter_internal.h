@@ -18,8 +18,8 @@
 #ifndef MKW_JIT
 #define MKW_JIT 0
 #endif
-// MKW_JIT_OPTIONAL_CALLS: a System V host whose jit_enter_direct catches what its continuation throws when kDirectCalls is
-// off, as Windows does (jit_x64.h). The PS5; a PC build may set it to run the console's mode.
+// MKW_JIT_OPTIONAL_CALLS: a System V host where BRAWL_JIT_DIRECT_CALLS=0 turns kDirectCalls off, as on Windows (jit_x64.h;
+// jit_enter_direct then catches what its continuation throws). The PS5; a PC build may set it to run the console's modes.
 #if defined(MKW_PLATFORM_PS5) && !defined(MKW_JIT_OPTIONAL_CALLS)
 #define MKW_JIT_OPTIONAL_CALLS 1
 #endif
