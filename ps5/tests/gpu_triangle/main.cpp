@@ -1,0 +1,231 @@
+// Draws a triangle with SDL_GPU for 15 seconds, then reads the last frame back from the GPU,
+// checks its colours and saves it. The same program runs on the console and on the PC.
+//
+//   gpu_triangle [SECONDS]
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+#include <cstdio>
+#include <cstdlib>
+
+namespace {
+
+constexpr Uint32 kWidth = 1920, kHeight = 1080;
+#if defined(__PROSPERO__)
+constexpr const char* kFramePath = "/app0/gpu_triangle.bmp";
+#else
+constexpr const char* kFramePath = "gpu_triangle.bmp";
+#endif
+
+const Uint32 kVertexCode[] =
+#include "triangle.vert.inc"
+    ;
+const Uint32 kFragmentCode[] =
+#include "triangle.frag.inc"
+    ;
+
+// Ends the title at the first SDL call that fails: the log names it
+#define CHECK(expression)                                                                      \
+    do {                                                                                       \
+        if (!(expression)) {                                                                   \
+            std::printf("gpu_triangle: FAILED line %d: %s: %s\n", __LINE__, #expression,       \
+                        SDL_GetError());                                                       \
+            std::exit(1);                                                                      \
+        }                                                                                      \
+    } while (0)
+
+SDL_GPUShader* shader(SDL_GPUDevice* device, const Uint32* code, size_t size, SDL_GPUShaderStage stage) {
+    SDL_GPUShaderCreateInfo info{};
+    info.code = reinterpret_cast<const Uint8*>(code);
+    info.code_size = size;
+    info.entrypoint = "main";
+    info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    info.stage = stage;
+    return SDL_CreateGPUShader(device, &info);
+}
+
+// The points are inside the triangle next to each corner, and outside it
+bool pixel_is(SDL_Surface* frame, int x, int y, int red, int green, int blue) {
+    Uint8 r, g, b;
+    CHECK(SDL_ReadSurfacePixel(frame, x, y, &r, &g, &b, nullptr));
+    // 0 is "less than a quarter", 255 is "more than three quarters", the rest within 2
+    const auto is = [](int got, int want) {
+        return want == 255 ? got > 191 : want == 0 ? got < 64 : SDL_abs(got - want) <= 2;
+    };
+    const bool ok = is(r, red) && is(g, green) && is(b, blue);
+    std::printf("gpu_triangle: pixel %d,%d = %d,%d,%d %s\n", x, y, r, g, b, ok ? "ok" : "WRONG");
+    return ok;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    // Anything but a positive number, as a launcher's own arguments would be, keeps the default
+    const int asked = argc > 1 ? std::atoi(argv[1]) : 0;
+    const int seconds = asked > 0 ? asked : 15;
+    SDL_SetLogPriorities(SDL_LOG_PRIORITY_INFO);
+#if defined(__PROSPERO__)
+    CHECK(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5"));
+#endif
+    CHECK(SDL_Init(SDL_INIT_VIDEO));
+    std::printf("gpu_triangle: SDL %d, video driver %s\n", SDL_GetVersion(), SDL_GetCurrentVideoDriver());
+
+    SDL_GPUDevice* device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, nullptr);
+    CHECK(device);
+    const SDL_PropertiesID properties = SDL_GetGPUDeviceProperties(device);
+    std::printf("gpu_triangle: GPU driver %s, device %s, Vulkan driver %s %s\n", SDL_GetGPUDeviceDriver(device),
+                SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "?"),
+                SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "?"),
+                SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING, "?"));
+
+    SDL_Window* window = SDL_CreateWindow("gpu_triangle", kWidth, kHeight, 0);
+    CHECK(window);
+    CHECK(SDL_ClaimWindowForGPUDevice(device, window));
+    const SDL_GPUTextureFormat format = SDL_GetGPUSwapchainTextureFormat(device, window);
+    int window_width = 0, window_height = 0;
+    CHECK(SDL_GetWindowSizeInPixels(window, &window_width, &window_height));
+    std::printf("gpu_triangle: window %dx%d, swapchain format %d (%s)\n", window_width, window_height, format,
+                SDL_GetPixelFormatName(SDL_GetPixelFormatFromGPUTextureFormat(format)));
+
+    SDL_GPUShader* vertex = shader(device, kVertexCode, sizeof kVertexCode, SDL_GPU_SHADERSTAGE_VERTEX);
+    CHECK(vertex);
+    SDL_GPUShader* fragment = shader(device, kFragmentCode, sizeof kFragmentCode, SDL_GPU_SHADERSTAGE_FRAGMENT);
+    CHECK(fragment);
+    SDL_GPUColorTargetDescription target_description{};
+    target_description.format = format;
+    SDL_GPUGraphicsPipelineCreateInfo pipeline_info{};
+    pipeline_info.vertex_shader = vertex;
+    pipeline_info.fragment_shader = fragment;
+    pipeline_info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pipeline_info.target_info.color_target_descriptions = &target_description;
+    pipeline_info.target_info.num_color_targets = 1;
+    SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(device, &pipeline_info);
+    CHECK(pipeline);
+
+    // The frame is drawn here and blitted to the screen: a swapchain image cannot be read back
+    SDL_GPUTextureCreateInfo texture_info{};
+    texture_info.type = SDL_GPU_TEXTURETYPE_2D;
+    texture_info.format = format;
+    texture_info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    texture_info.width = kWidth;
+    texture_info.height = kHeight;
+    texture_info.layer_count_or_depth = 1;
+    texture_info.num_levels = 1;
+    SDL_GPUTexture* frame = SDL_CreateGPUTexture(device, &texture_info);
+    CHECK(frame);
+
+    const Uint64 start = SDL_GetTicksNS();
+    Uint64 second_start = start, first_second_end = 0;
+    Uint32 frames = 0, second_frames = 0, first_second_frames = 0, second = 0;
+    Uint32 screen_width = 0, screen_height = 0;
+    bool quit = false;
+    while (!quit && SDL_GetTicksNS() - start < static_cast<Uint64>(seconds) * SDL_NS_PER_SECOND) {
+        for (SDL_Event event; SDL_PollEvent(&event);) quit |= event.type == SDL_EVENT_QUIT;
+
+        SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device);
+        CHECK(commands);
+        SDL_GPUTexture* screen = nullptr;
+        Uint32 width = 0, height = 0;
+        CHECK(SDL_WaitAndAcquireGPUSwapchainTexture(commands, window, &screen, &width, &height));
+        if (screen && (width != screen_width || height != screen_height)) {
+            screen_width = width;
+            screen_height = height;
+            std::printf("gpu_triangle: swapchain %ux%u\n", width, height);
+        }
+
+        SDL_GPUColorTargetInfo color{};
+        color.texture = frame;
+        color.clear_color = {0.1f, 0.1f, 0.2f, 1.0f};
+        color.load_op = SDL_GPU_LOADOP_CLEAR;
+        color.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &color, 1, nullptr);
+        CHECK(pass);
+        SDL_BindGPUGraphicsPipeline(pass, pipeline);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+        SDL_EndGPURenderPass(pass);
+        if (screen) {
+            SDL_GPUBlitInfo blit{};
+            blit.source.texture = frame;
+            blit.source.w = kWidth;
+            blit.source.h = kHeight;
+            blit.destination.texture = screen;
+            blit.destination.w = width;
+            blit.destination.h = height;
+            blit.load_op = SDL_GPU_LOADOP_DONT_CARE;
+            blit.filter = SDL_GPU_FILTER_LINEAR;
+            SDL_BlitGPUTexture(commands, &blit);
+        }
+        CHECK(SDL_SubmitGPUCommandBuffer(commands));
+        if (!screen) continue;
+
+        ++frames;
+        ++second_frames;
+        const Uint64 now = SDL_GetTicksNS();
+        if (now - second_start >= SDL_NS_PER_SECOND) {
+            std::printf("gpu_triangle: second %u: %.2f fps\n", ++second,
+                        second_frames * double(SDL_NS_PER_SECOND) / (now - second_start));
+            if (!first_second_end) {
+                first_second_end = now;
+                first_second_frames = frames;
+            }
+            second_start = now;
+            second_frames = 0;
+        }
+    }
+    if (first_second_end) {
+        std::printf("gpu_triangle: %u frames, %.2f fps after the first second\n", frames,
+                    (frames - first_second_frames) * double(SDL_NS_PER_SECOND) /
+                        (SDL_GetTicksNS() - first_second_end));
+    }
+
+    SDL_GPUTransferBufferCreateInfo transfer_info{};
+    transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    transfer_info.size = kWidth * kHeight * 4;
+    SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device, &transfer_info);
+    CHECK(transfer);
+    SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device);
+    CHECK(commands);
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+    CHECK(copy);
+    SDL_GPUTextureRegion region{};
+    region.texture = frame;
+    region.w = kWidth;
+    region.h = kHeight;
+    region.d = 1;
+    SDL_GPUTextureTransferInfo destination{};
+    destination.transfer_buffer = transfer;
+    SDL_DownloadFromGPUTexture(copy, &region, &destination);
+    SDL_EndGPUCopyPass(copy);
+    SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+    CHECK(fence);
+    CHECK(SDL_WaitForGPUFences(device, true, &fence, 1));
+    SDL_ReleaseGPUFence(device, fence);
+
+    void* pixels = SDL_MapGPUTransferBuffer(device, transfer, false);
+    CHECK(pixels);
+    SDL_Surface* image = SDL_CreateSurfaceFrom(kWidth, kHeight, SDL_GetPixelFormatFromGPUTextureFormat(format),
+                                               pixels, kWidth * 4);
+    CHECK(image);
+    bool ok = pixel_is(image, 960, 200, 255, 0, 0);
+    ok &= pixel_is(image, 320, 920, 0, 255, 0);
+    ok &= pixel_is(image, 1600, 920, 0, 0, 255);
+    ok &= pixel_is(image, 20, 20, 26, 26, 51);
+    CHECK(SDL_SaveBMP(image, kFramePath));
+    std::printf("gpu_triangle: frame %s, saved to %s\n", ok ? "ok" : "WRONG", kFramePath);
+
+    SDL_DestroySurface(image);
+    SDL_UnmapGPUTransferBuffer(device, transfer);
+    SDL_ReleaseGPUTransferBuffer(device, transfer);
+    SDL_ReleaseGPUTexture(device, frame);
+    SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
+    SDL_ReleaseGPUShader(device, vertex);
+    SDL_ReleaseGPUShader(device, fragment);
+    SDL_ReleaseWindowFromGPUDevice(device, window);
+    SDL_DestroyWindow(window);
+    SDL_DestroyGPUDevice(device);
+    SDL_Quit();
+    std::printf("gpu_triangle: %s\n", ok ? "PASSED" : "FAILED");
+    return ok ? 0 : 1;
+}
