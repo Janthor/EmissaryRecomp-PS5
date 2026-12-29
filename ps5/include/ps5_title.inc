@@ -48,6 +48,8 @@ bool Ps5Held(SDL_GamepadButton button) {
     return held;
 }
 
+bool Ps5TitleWaiting() { return g_ps5Title.waiting; }
+
 // Drawn on the title card where "Press Cross to start!" was; false leaves that text (a scripted run).
 bool Ps5TitlePrompt(ImDrawList* list, const GameLayout::View& view, const GameLayout::Font& font, float cardY, float t) {
     if (!g_ps5Title.waiting && !g_ps5Title.starting) return false;
@@ -239,6 +241,7 @@ void Ps5TitleLoop() {
             g_auroraFrameActive.store(true, std::memory_order_release);
         if (g_auroraFrameActive.load(std::memory_order_acquire)) {
             aurora_wait_for_frame_worker();
+            ApplyConfiguredMappings();  // the button layout, for a controller that comes up during the wait
 #if defined(MKW_PLATFORM_PS5)
             Ps5ApplyPadSettings();
 #endif

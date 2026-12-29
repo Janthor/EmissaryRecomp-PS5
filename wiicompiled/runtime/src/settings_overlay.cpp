@@ -1865,6 +1865,7 @@ void DrawEmissaryTitle(const ImGuiViewport* viewport, const char* status, float 
 
 #if defined(MKW_PS5_TITLE)
 bool Ps5TitlePrompt(ImDrawList* list, const GameLayout::View& view, const GameLayout::Font& font, float cardY, float t);
+bool Ps5TitleWaiting();  // the options menu the card's hint names does not open then
 #endif
 
 void DrawStartupScreen() {
@@ -2045,6 +2046,9 @@ void DrawStartupScreen() {
                 const auto hint = GameLayout::Utf16("Touchpad + OPTIONS, or hold OPTIONS outside a fight = options menu");
 #else
                 const auto hint = GameLayout::Utf16("F10 or Home = options   F5 / F7 = save / load state   F8 = fast-forward   F9 = online");
+#endif
+#if defined(MKW_PS5_TITLE)
+                if (!Ps5TitleWaiting())
 #endif
                 GameLayout::DrawText(list, view, small, hint, 0.0f, cardY - hh + 16.0f + bob, Fit(small, hint, 12.0f),
                                      0x8E93A6FFu, 0x8E93A6FFu, 1.0f, 1, 1);

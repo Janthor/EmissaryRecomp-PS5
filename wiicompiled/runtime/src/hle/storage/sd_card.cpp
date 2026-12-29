@@ -24,6 +24,13 @@ extern "C" {
 #include "diskio.h"
 }
 
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_sd_stats.h"
+#define PS5_SD_TIMED(count) const Ps5SdStats::Timed timed{Ps5SdStats::count}
+#else
+#define PS5_SD_TIMED(count)
+#endif
+
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <io.h>
@@ -395,6 +402,14 @@ bool BuildImage(const Manifest& manifest) {
     MakeSparse(disk);
     g_extents.clear();
     CloseHostFiles();
+#if defined(MKW_PLATFORM_PS5)
+    // The bar from the start: sizing and formatting can take the console a while, before the first file.
+    g_progressDone = 0;
+    g_progressTotal = content;
+    ReportProgress(0);
+    Ps5SdStats::g_read = Ps5SdStats::g_write = Ps5SdStats::g_sync = {};
+    const auto sizing = Ps5SdStats::Clock::now();
+#endif
     // Size the image without writing every byte.
     if (!SeekTo(disk, size - 1) || std::fputc(0, disk) == EOF) {
         std::fclose(disk);
@@ -402,6 +417,9 @@ bool BuildImage(const Manifest& manifest) {
     }
     g_fatfsDisk = disk;
     g_fatfsSectors = size / kSector;
+#if defined(MKW_PLATFORM_PS5)
+    const auto sized = Ps5SdStats::Clock::now();
+#endif
 
     RT_LOGF(RT_TAG_NAND, "[sd] building the SD card image (%llu MiB) from '%s'...\n",
             static_cast<unsigned long long>(size / kMiB), Utf8(g_folder).c_str());
@@ -420,6 +438,9 @@ bool BuildImage(const Manifest& manifest) {
 
     g_progressDone = 0;
     g_progressTotal = content;
+#if defined(MKW_PLATFORM_PS5)
+    const auto formatted = Ps5SdStats::Clock::now();
+#endif
     for (auto it = manifest.begin(); ok && it != manifest.end(); ++it) {
         const auto& [path, entry] = *it;
         const std::string target = VolumePath(path);
@@ -443,6 +464,9 @@ bool BuildImage(const Manifest& manifest) {
         info.ftime = static_cast<WORD>(entry.fatTime);
         f_utime(target.c_str(), &info);
     }
+#if defined(MKW_PLATFORM_PS5)
+    const auto filled = Ps5SdStats::Clock::now();
+#endif
     f_mount(nullptr, "", 0);
     std::fclose(disk);
     g_fatfsDisk = nullptr;
@@ -461,6 +485,9 @@ bool BuildImage(const Manifest& manifest) {
     WriteManifest(manifest);
     RT_LOGF(RT_TAG_NAND, "[sd] SD card image built in %.1f s (%zu entries)\n",
             std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), manifest.size());
+#if defined(MKW_PLATFORM_PS5)
+    RT_LOGF(RT_TAG_NAND, "[sd] %s\n", Ps5SdStats::Line(sizing, sized, formatted, filled).c_str());
+#endif
     return true;
 }
 
@@ -661,18 +688,23 @@ extern "C" DSTATUS disk_status(BYTE) { return g_fatfsDisk ? 0 : STA_NOINIT; }
 extern "C" DSTATUS disk_initialize(BYTE) { return g_fatfsDisk ? 0 : STA_NOINIT; }
 
 extern "C" DRESULT disk_read(BYTE, BYTE* buffer, LBA_t sector, UINT count) {
+    PS5_SD_TIMED(g_read);
     return g_fatfsDisk && ReadCard(g_fatfsDisk, static_cast<uint64_t>(sector) * kSector, buffer, count * kSector)
                ? RES_OK : RES_ERROR;
 }
 
 extern "C" DRESULT disk_write(BYTE, const BYTE* buffer, LBA_t sector, UINT count) {
+    PS5_SD_TIMED(g_write);
     return g_fatfsDisk && WriteCard(g_fatfsDisk, static_cast<uint64_t>(sector) * kSector, buffer, count * kSector)
                ? RES_OK : RES_ERROR;
 }
 
 extern "C" DRESULT disk_ioctl(BYTE, BYTE command, void* buffer) {
     switch (command) {
-    case CTRL_SYNC: return g_fatfsDisk && std::fflush(g_fatfsDisk) == 0 ? RES_OK : RES_ERROR;
+    case CTRL_SYNC: {
+        PS5_SD_TIMED(g_sync);
+        return g_fatfsDisk && std::fflush(g_fatfsDisk) == 0 ? RES_OK : RES_ERROR;
+    }
     case GET_SECTOR_COUNT: *static_cast<LBA_t*>(buffer) = static_cast<LBA_t>(g_fatfsSectors); return RES_OK;
     case GET_SECTOR_SIZE: *static_cast<WORD*>(buffer) = static_cast<WORD>(kSector); return RES_OK;
     case GET_BLOCK_SIZE: *static_cast<DWORD*>(buffer) = 1; return RES_OK;
