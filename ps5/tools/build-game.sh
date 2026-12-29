@@ -29,9 +29,10 @@ out=$(cd -- "${2:-$root/build/ps5-game}" && pwd)
 jobs=${JOBS:-4}
 export TMPDIR=$out/tmp   # the compiler's and the linker's scratch files: /tmp may be a small tmpfs
 
-# The translator's project file asks for .NET's server GC, one heap per CPU: it then runs out of
-# memory on a 16 GB PC with other programs open
-DOTNET_gcServer=0 python3 "$root/ps5/tools/translate.py" --cmake cmake --translate-only --disc="$disc" \
+# The translator's project file asks for .NET's server GC, one heap per CPU: it then runs out of memory on a 16 GB PC
+# with other programs open. The workstation GC, made to compact, peaks near 4.7 GB (under MemoryMax=7G its heap limit
+# is 5.25 GB; 4.4 GB was not enough).
+DOTNET_gcServer=0 DOTNET_gcConcurrent=0 DOTNET_GCConserveMemory=9 python3 "$root/ps5/tools/translate.py" --cmake cmake --translate-only --disc="$disc" \
     --build-dir="$out/translate" --jobs="$jobs"
 
 # The title compiles ps5/ from a copy whose path does not name this worktree, or every build from another one would
