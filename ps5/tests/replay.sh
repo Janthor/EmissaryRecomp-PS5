@@ -3,7 +3,9 @@
 # uso: replay.sh <executável> <disco> <saida.hashes>
 # Saída: "<retrace> <ticks> <mem1> <mem2> <checksum de jogo>"; ao lado, <saida>.log e os SHOT/dumps.
 # Ambiente opcional: REPLAY_EXTRA (itens a mais no BRAWL_PAD_SCRIPT), REPLAY_SCRIPT (roteiro inteiro),
-# NSMBW_DET_HASH_SKIP, NSMBW_DET_DUMP (retraces), REPLAY_LIMIT (segundos, padrão 300).
+# NSMBW_DET_HASH_SKIP, NSMBW_DET_DUMP (retraces), REPLAY_LIMIT (segundos, padrão 300),
+# REPLAY_USERDATA (conteúdo copiado para UserData antes da rodada; mod: SD/<nome>, e Cache/ com o cartão já
+# montado, porque a data de criação gravada ao montar o cartão chega à memória do jogo e muda o checksum).
 set -eu
 [ $# -eq 3 ] || { echo "uso: $0 <executável> <disco> <saida.hashes>" >&2; exit 2; }
 exe=$(realpath "$1"); disc=$(realpath "$2"); out=$(realpath -m "$3")
@@ -11,6 +13,7 @@ work=${out%.*}.d
 [ ! -e "$work" ] || { echo "já existe: $work" >&2; exit 2; }
 free -m | awk '/^Mem/{ if ($NF < 2048) exit 1 }' || { echo "menos de 2 GB de RAM disponível" >&2; exit 2; }
 mkdir -p "$work/UserData"
+[ -z "${REPLAY_USERDATA:-}" ] || cp -a --reflink=auto "$REPLAY_USERDATA/." "$work/UserData/"
 
 # Pasta de usuário nova: portable.txt ao lado de um link do executável. O link é físico, porque o
 # runtime resolve /proc/self/exe.
