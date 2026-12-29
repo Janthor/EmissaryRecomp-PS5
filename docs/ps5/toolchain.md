@@ -109,9 +109,12 @@ Correção: usar o `compiler-rt` do repositório oficial do Arch (x86-64 básico
 **Regra:** todo ELF do port passa por esta verificação antes de ir ao console. Só as funções `blake3_*_avx512` podem aparecer; o Mesa as escolhe em tempo de execução pelo `cpuid`.
 
 ```sh
-llvm-objdump -d --no-show-raw-insn eboot.elf |
-  awk '/^[0-9a-f]+ </{f=$2} /%zmm|%k[1-7]/{c[f]++} END{for(i in c)print c[i],i}'
+ps5/tools/check-elf.sh <build>/link/llvm-pie.elf
 ```
+
+Passe o ELF ligado, com símbolos. O `eboot.elf` convertido não tem símbolos, então o script não reconhece o BLAKE3 e reprova.
+
+O script procura o prefixo EVEX (byte `62`), não o texto `%zmm`. Na biblioteca do CachyOS, `__negsf2`, `__fixsfdi` e outras usam EVEX só com registradores `%xmm`, e a busca por `%zmm` não as via. Teste: `ps5/tools/test-check-elf.sh`.
 
 ### Armadilha 2: `zlib.net` pode não responder
 
