@@ -200,6 +200,7 @@ BRAWL_ROLLBACK_TRACE=/app0/userdata/rb-d7.csv
 BRAWL_PAD_SCRIPT=0:IDLE:1000000;scStrap*120:A;scBoot*60:A;scSelctCharacter+200:SRIGHT:15;scSelctCharacter+240:A;scSelctCharacter+340:SLEFT:15;scSelctCharacter+360:SUP:32;scSelctCharacter+420:A;scSelctCharacter+540:START;scSelStage+120:A;scMelee+6000:EXIT
 ```
 
+   `BRAWL_JIT=0` mede o interpretador. Sem essa linha mede-se o JIT, que é o padrão desde 2026-12-29.
 3. O título fecha sozinho no `EXIT`. Baixe `rb-d7.csv`, `rb-d7.csv.snapshots.csv` e `logs/emissary.log` antes da rodada seguinte.
 4. No `emissary.log`, confira: `env.txt: BRAWL_ROLLBACK_DISTANCE=7`; nenhum `env.txt: ... was ignored`; `[rollback] /app0/userdata/controles.brpad input, limit 1200`; `[rollback] N ranges, B bytes, distance 7` (no PC, com o P+: 125 e 59961524); `[rollback] COMPLETE frames=600 ... advances=4152 desyncs=0` (distância 4: 2385; 0: 600); `[snapshot] mode=dirty-delta`.
 5. `ps5/tests/rollback_cost.py resumir rb-d0.csv rb-d4.csv rb-d7.csv`. O número que decide é o p99 da linha `ATUALIZAÇÃO`.

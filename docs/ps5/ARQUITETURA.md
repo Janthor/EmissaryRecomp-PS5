@@ -40,7 +40,7 @@ Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 
 ### 2.2 Memória do guest: janela lean sobre memória direta (provada)
 
-`MKW_LEAN_MEMORY=ON`, `MKW_FLAT_MEMORY=OFF`, `MKW_LEAN_DIRTY_MARKS=ON`, `MKW_JIT=OFF`.
+`MKW_LEAN_MEMORY=ON`, `MKW_FLAT_MEMORY=OFF`, `MKW_LEAN_DIRTY_MARKS=ON`, `MKW_JIT=ON`.
 
 - **Escritas são detectadas por software.** Nem os mods nem o rollback precisam de `mprotect` com tratamento de falha (`inventario.md`, seção 3).
 - **Não usar o caminho POSIX.** `shm_open` cobra cada vista da memória flexível, e só há cerca de 403 MiB livres. A soma de pior caso não cabe.
@@ -100,13 +100,13 @@ O netplay exige que PS5 e PC calculem igual.
 - `pthread_create` passa pela `libps5platform`: pilha de 2 MiB em memória direta, em vez de 64 KiB. A thread principal do título também tem 2 MiB; no PC, o jogo usa 136 KiB dela.
 - A thread do jogo não escreve no klog nem em arquivo de log: uma linha de 80 bytes custa 3,45 ms no klog e 0,75 ms no arquivo (`precedentes.md`, seção 2.11). Uma thread própria faz as duas coisas.
 - As CPUs 2k e 2k+1 são o mesmo núcleo, e a 12 fica sozinha. As CPUs 0 a 7 dividem um L3 de 4 MiB, e as 8 a 12, outro. Uma linha de cache vai e volta em 58 ns dentro do grupo e em 470 ns entre grupos. Fixar threads funciona, de 0 a 12. Medido em 2026-12-29.
-- TLS é emulada: cerca de 4 ns por acesso no console, contra quase zero no PC, e 7,1% do quadro refeito no P+ (6.7). **A nativa funciona num título instalado e não custa nada** (medido em 2026-12-29, `ps5/tests/tls_probe.cpp`); falta levá-la ao jogo. O alinhamento máximo é 32 bytes: acima disso o console recusa o título.
+- TLS é nativa em todo título desde 2026-12-29 (`ps5/tools/title.ld`, conferida por `check-tls.py`). A emulada do SDK custava cerca de 4 ns por acesso; a troca baixou o quadro refeito do P+ em 7,6% (6.7). RADV, `libc++abi` e `libps5platform` continuam com a emulada. O alinhamento máximo é 32 bytes: acima disso o console recusa o título.
 
-### 2.8 Mods sem JIT (reaberta em 2026-12-29)
+### 2.8 Mods com o JIT do runtime (provada)
 
-**Por que reabriu:** o motivo era não haver memória executável no console. Há: no 14.42, um título instalado executou código escrito por ele em memória direta RWX, em duas vistas da mesma memória e trocando de RW para RX (`ps5/tests/machine_probe.cpp`, parte 5). E o interpretador é 21% do quadro refeito no rollback. O JIT que o runtime já traz (`docs/jit-design.md`) passa a ser tentado na 6.7. Ele não exige recompilar por mod e tem de dar os mesmos hashes que o interpretador. Até ele passar no console, vale o texto abaixo.
+O JIT que o runtime já traz (`docs/jit-design.md`) roda no console, em memória direta RWX, e fica ligado por padrão; `BRAWL_JIT=0` volta ao interpretador. Não exige recompilar por mod. Medido no 14.42 em 2026-12-29, com o P+: 12% a menos no quadro refeito e os mesmos hashes do PC em 600 quadros. Em aberto: dois avanços muito lentos por luta (`planos/6.7-velocidade.md`, passo d4).
 
-Interpretador mais code variants (`-DCODE_VARIANTS`), como manda o plano. O alvo Switch força `HZS_VANILLA=1` (`horizon.c:990-994`) e não serve de precedente para mods: no PS5, mods são território novo.
+Se o console não der memória executável, o jogo segue no interpretador. As code variants (`-DCODE_VARIANTS`) continuam possíveis e estão suspensas (5.2). O alvo Switch força `HZS_VANILLA=1` (`horizon.c:990-994`) e não serve de precedente para mods: no PS5, mods são território novo.
 
 ### 2.9 Rede (decidida, Fase 6)
 
@@ -114,7 +114,7 @@ Sockets BSD, com `ps5_getaddrinfo` da camada. A troca de `popen("curl")` no matc
 
 ### 2.10 O que fica desligado
 
-Updater, Discord, launcher externo, D3D12, Wii Remote por Bluetooth, huge pages, `music_attenuation`, JIT.
+Updater, Discord, launcher externo, D3D12, Wii Remote por Bluetooth, huge pages, `music_attenuation`.
 
 ## 3. Onde fica cada coisa
 
@@ -152,5 +152,5 @@ O binário contém código do jogo e nunca é distribuído.
 | 4 | O SDL_GPU aceita este RADV e cria a swapchain? | Respondida: sim (2.1) | 3 |
 | 5 | O Zen 2 sustenta 60 fps com 4 personagens? | Medida | 4 |
 | 6 | E com mods, sem JIT? | Respondida para o P+ com 2 lutadores: sim, só com o interpretador (`planos/1.5-pplus.md`) | 5 |
-| 7 | E reexecutando frames no rollback? | Respondida: hoje não, voltar 4 quadros leva 20,6 ms no P+ (`planos/6.4-custo-rollback.md`) | 6 |
+| 7 | E reexecutando frames no rollback? | Respondida: ainda não. Voltar 3 quadros no P+ levava 20,4 ms e leva 17,0 com a TLS nativa e o JIT, contra 16,7 disponíveis (`planos/6.7-velocidade.md`) | 6 |
 | 8 | Como tratar suspender, retomar e botão PS? | Teste | 7 |

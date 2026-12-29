@@ -8,15 +8,15 @@ Marcas: `[ ]` a fazer, `[~]` em andamento, `[x]` feito, `[!]` bloqueado. "Dep." 
 
 ## Retomar daqui
 
-Escrito em 2026-12-29, 19 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
+Escrito em 2026-12-29, 20 h 30. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
 
 **Pronto:** Brawl jogável no PS5 (Fase 4). A tela inicial escolhe entre Brawl puro, Project+, P+Ex e Brawl Minus, todos a 59,9 fps com 2 lutadores, só com o interpretador, e liga ou desliga mods de arquivo (5.4 e 5.5). O rollback funciona no console e concorda com o PC, mas é lento. O controle de GameCube funciona pelo adaptador (4.12): a pessoa jogou duas lutas inteiras com ele.
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
-1. **6.7, velocidade do quadro refeito:** JIT e TLS nativa medidos no jogo em 2026-12-29 e aprovados: o quadro refeito caiu de 4,63 para 3,75 ms, com os mesmos hashes do PC (`planos/6.7-velocidade.md`, "Resultado de d1 e d3 no jogo").
-   - Título: `wt-6.7f-tls-jogo/build/titulo-6.7f-jogo/PPSA99412`, branch `ps5-6.7f-tls-jogo` (`90e0bd6`), que contém a `ps5-6.7d-jit`. Falta o ctest do PC para as duas entrarem em `ps5`.
-   - Falta saber de onde vem o pico de 19,6 ms num avanço refeito com o JIT, e corrigir a linha `jit: on`, que sai mesmo com `BRAWL_JIT=0`.
+1. **6.7, passo d4, o pico do JIT** (`planos/6.7-velocidade.md`, "Passo d4"): começar pela tarefa 1, medir no PC, com um `dev-plataforma` e sem o console.
+   - JIT e TLS nativa já estão em `ps5`, medidos no jogo: o quadro refeito caiu de 4,63 para 3,75 ms, com os mesmos hashes do PC. O JIT fica ligado por padrão; `BRAWL_JIT=0` desliga.
+   - O título com os dois é `wt-6.7f-tls-jogo/build/titulo-6.7f-jogo/PPSA99412` (`90e0bd6`). **Não está no console da pessoa:** falta uma luta normal com ele e resolver o pico.
    - Antes de cada rodada: cópia nova do `userdata` e a trava ligada. O `userdata` da pessoa tem 14 GB, 8 deles do cartão SD montado, em `Cache`.
 2. **Queda do console por lançamentos seguidos:** segunda vez, às 17:36 de 2026-12-29. No máximo 3 lançamentos por sessão; a regra inteira está em `toolchain.md`, seção 6.
 3. **Congelamento abaixo:** esperar que se repita, com a vigia ligada (`ps5/tests/vigia.py <console> <pasta>`, só leitura). Não há o que corrigir sem uma segunda ocorrência.
@@ -27,7 +27,7 @@ A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada 
 
 **Permissões no console:** em 2026-12-29 a pessoa reabriu o ps5upload com `PS5UPLOAD_MCP_ASK=0`, que desliga os pedidos de confirmação dele, e pediu garantia de que nenhum agente apague nada indevido. **Ninguém mais confirma por nós: vale a regra "O que um agente pode mudar no console", em `toolchain.md`, seção 6**, e ela vai em todo pedido ao `qa`. Se o ps5upload for aberto sem a opção, os pedidos voltam, e um pedido sem resposta conta como falha.
 
-**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a suíte de testes do JIT (6.7, passo d1). `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`.
+**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a suíte de testes do JIT (6.7, passo d1). `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`. `wt-6.7d-jit`, `wt-6.7e-tls` e `wt-6.7f-tls-jogo` ficam pelas medidas e pelo título, em `build/`.
 
 **Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
 
