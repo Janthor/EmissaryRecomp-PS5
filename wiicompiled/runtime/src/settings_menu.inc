@@ -41,6 +41,10 @@ struct MenuState {
     double escapeAt = 0;
     bool quitArmed = false;
     bool startHeld = false;  // the START held to open the menu is still down: not a press in it
+    // A button or key was just bound (BeginRebind): that press is not also the menu's, until it is let go.
+    bool bound = false;
+    int boundFrames = 0;
+    double boundAt = 0;
     int sliderRow = -1;      // the row whose slider the mouse holds
     std::string flash;  // a line over the footer for a few seconds
     double flashUntil = 0;
@@ -1070,6 +1074,7 @@ void DrawOptionsMenu() {
         g_menu.inRows = false;
         g_menu.quitArmed = false;
         g_menu.escapeHeld = false;
+        g_menu.bound = false;
         g_menu.dragging = false;
         g_menu.sliderRow = -1;
         // Controllers are still read while the menu is closed, so a button already down when it opens is not a press.
@@ -1104,7 +1109,18 @@ void DrawOptionsMenu() {
         c.list->AddRectFilledMultiColor(vp->Pos, ImVec2(vp->Pos.x + vp->Size.x, vp->Pos.y + vp->Size.y), IM_COL32(10, 12, 26, 228),
                                         IM_COL32(10, 12, 26, 228), IM_COL32(34, 12, 8, 238), IM_COL32(34, 12, 8, 238));
         const bool capturing = g_rebind.active;
-        MK::Nav nav = capturing ? MK::Nav{} : MK::ReadNav();
+        // Read while a row waits for a button too, or the button bound counts as pressed once more right after: L and R
+        // changed the tab, B went back, START closed the menu. ImGui may take a key's press a frame or two later, hence
+        // the frames; a trigger that never rests must not stop the menu, hence the second.
+        MK::Nav nav = MK::ReadNav();
+        if (capturing) {
+            g_menu.bound = true;
+            g_menu.boundFrames = 0;
+            g_menu.boundAt = ImGui::GetTime();
+        } else if (g_menu.bound) {
+            g_menu.bound = ++g_menu.boundFrames <= 3 || (nav.held && ImGui::GetTime() - g_menu.boundAt < 1.0);
+        }
+        if (g_menu.bound) nav = MK::Nav{};
         // Escape opens the menu as it goes down (HandleEvents): that press, and its repeats, are not also Back. ImGui
         // may take the press a frame or two later (its input queue), so it counts as done once ImGui saw it go down
         // and up again (or never saw it within half a second).
@@ -1331,7 +1347,7 @@ void PollMenuButton() {
                (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK) && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START));
         start = start || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_START);
     }
-    const bool blocked = OnlineMenu::IsOpen() || StartupScreenVisible();
+    const bool blocked = OnlineMenu::IsOpen() || StartupScreenVisible() || g_rebind.active || g_menu.bound;
     if (down && !wasDown && !blocked) {
         SetTopBarVisible(!g_topBarVisible);
         g_menu.startHeld = g_topBarVisible && start;  // Back+Start's START is not also a press in the menu
