@@ -197,6 +197,8 @@ O nosso título fazia as três primeiras a cada `NANDWrite`, na thread do jogo: 
 
 Depois o ritmo caiu para 17 a 18 por segundo, sem causa provada. A hipótese é o orçamento de escrita: se cada `write` pequeno gastar um bloco de 64 KiB, 18 x 2 x 64 KiB dá 2,2 MiB/s, igual ao teto.
 
+O Mario Kart passou por algo pior: o laço de quadros ficou preso de 15 a 19 s em um `fprintf` para arquivo, durante a corrida (`M/ps5/runtime/async_log.h:4-10`).
+
 Regra para o port: a thread do jogo não escreve no klog nem no arquivo de log, e nada descarrega um arquivo a cada gravação pequena.
 
 ### 2.12 Leitura da imagem de disco
