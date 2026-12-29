@@ -107,6 +107,12 @@ Medido em 2026-12-29: três execuções iguais em todas as colunas, em 9838 retr
 - **O número de série do Wii vem do relógio do host** quando a NAND é criada (`nand_settings.h`, `GenerateSerial`) e aparece na MEM1. O script grava um `setting.txt` fixo.
 - Uma NAND nova precisa da pasta `wii_bootstrap` ao lado do executável.
 
+**No PS5, 2026-12-29:** o mesmo roteiro no console dá o mesmo checksum do jogo, a mesma MEM2 e o mesmo relógio que o PC nos 9838 retraces, em duas rodadas iguais entre si.
+
+- A MEM1 difere a partir do retrace 4542 (`scMelee`) e não volta a ficar igual. No retrace 4542 são 101 pixels entre `816f6a84` e `816f8739`, lidos como RGB565, quase todos com diferença de um nível em um canal. Parece uma cópia de EFB que cada GPU arredonda do seu jeito (Arc B580 no PC, RADV no console). A cópia não foi identificada no código.
+- **Falta provar que essa é a única diferença:** repetir com a faixa em `NSMBW_DET_HASH_SKIP` nos dois lados. Fazer antes do rollback entre PS5 e PC (Fase 6).
+- `NSMBW_LOG_FPS`, `BRAWL_PAD_SCRIPT` e as demais entram pelo `env.txt`. A `userdata` da pessoa foi trocada por uma nova durante o teste.
+
 ### Recompilar
 
 - No PC, qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo. No build do PS5, não (seção 5).
