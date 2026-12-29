@@ -327,7 +327,36 @@ No console `SDL_getenv` devolve `NULL` para tudo que o título definiu com `sete
 
 Às 00:35 o console parou de responder e reiniciou, no 16º lançamento seguido do `PPSA99413` em cerca de 4 minutos, com o Moonlight conectado. O teste tinha terminado bem (`main returned 0`). As últimas linhas do klog são do sistema: `SceVideoRecSrv ... OnAppLaunchEnd is running for 40004 msec` e `CheckExecAppTimeout ... Force state to 'STOP'`. Não há linha de kernel panic, e a causa não foi provada. A suspeita é a soma de lançamentos rápidos com a captura de tela do ProsperoSunshine.
 
-Até haver prova: pelo menos 20 s entre um fechamento e o próximo lançamento, stream desligado em rodadas com muitos títulos, e parar se uma dessas linhas aparecer.
+**Repetiu-se às 17:36 do mesmo dia**, com uma sequência mais completa, no 5º lançamento em 12 minutos (`wt-6.7-velocidade/build/qa-6.7c/queda/`):
+
+| Hora | O quê |
+|---|---|
+| 17:21 | ProsperoSunshine fechado; já não estava aberto durante os lançamentos |
+| 17:31:22 e 17:31:32 | Um título fecha e o seguinte é lançado 10 s depois, contra a regra dos 20 s. Os dois lançamentos seguintes esperaram 30 s |
+| 17:33:52 | 5º lançamento. O pedido volta com `The operation timed out.`, mas o jogo sobe e roda até o fim |
+| 17:34:02 | `EventCallback(PPSA99412, SCE_LNC_EVENT_APP_LAUNCH_END) has been blocked`, com `SceVideoRecSrv ... OnAppLaunchEnd is running` |
+| 17:36:02 | 125 s de bloqueio: `Timed out. Force Abort`, e o `SceShellCore` aborta |
+| 17:36:16 | O console some da rede e inicia do zero, sem o jailbreak |
+
+- **Provado:** o serviço de gravação de vídeo do sistema prendeu o evento de lançamento, e o `SceShellCore` abortou por isso. Nas duas vezes o jogo ou o teste tinha terminado bem.
+- **Não provado:** que o aborto derrube o console, e o que prende o serviço. O intervalo de 20 s não bastou, e o Sunshine aberto não é necessário no momento, embora tenha rodado nas duas sessões.
+- **Regra nova:** no máximo 3 lançamentos por sessão de console, com pelo menos 60 s entre um fechamento e o próximo. Depois de cada lançamento, ler o syslog por 30 s: se aparecer `has been blocked` ou `OnAppLaunchEnd is running`, não lançar mais nada, baixar os registros e avisar a pessoa, porque restam cerca de 2 minutos.
+
+### Medir a velocidade no console
+
+Tudo entra pelo `/app0/env.txt` e fica desligado sem a variável:
+
+| Variável | O que faz |
+|---|---|
+| `BRAWL_SAMPLE=1000` | Uma amostra da thread do jogo a cada 1000 µs, só nos quadros refeitos, em `/app0/userdata/samples.txt`. Custa 1,5% do quadro refeito. O arquivo é regravado a cada execução |
+| `BRAWL_AFFINITY_GAME=2` | CPUs da thread do jogo |
+| `BRAWL_AFFINITY_GX=4` | CPUs da thread do GX |
+| `BRAWL_AFFINITY_OTHER=0,1,6-12` | CPUs das outras. O log traz a máscara pedida e a obtida; `NOT AS ASKED` diz que foi recusada |
+
+- Resumo da amostra: `ps5/tools/symbolise-samples.py samples.txt title.elf`, com o `title.elf` do mesmo `eboot.bin`. Guarde os dois juntos.
+- `ps5/tools/test-profile.py title.elf` confere os dois instrumentos no PC.
+- Medidas da máquina, sem o jogo: `ps5/tests/machine_probe.sh` gera um título (`PPSA99413`, 20 s); com `--host`, roda no PC.
+- O `cc` do `link-title.sh` não passa pelo `cc-init-array.sh`: um `__attribute__((constructor))` num `.c` compilado ali não roda.
 
 ### Ver a tela no PC
 

@@ -99,9 +99,12 @@ O netplay exige que PS5 e PC calculem igual.
 - Contar 13 CPUs, não 16. `hardware_concurrency()` mente (`inventario.md`, risco 9). O `sysconf` do título passa pelo `ps5_sysconf`, que responde 13; não conferido no console.
 - `pthread_create` passa pela `libps5platform`: pilha de 2 MiB em memória direta, em vez de 64 KiB. A thread principal do título também tem 2 MiB; no PC, o jogo usa 136 KiB dela.
 - A thread do jogo não escreve no klog nem em arquivo de log: uma linha de 80 bytes custa 3,45 ms no klog e 0,75 ms no arquivo (`precedentes.md`, seção 2.11). Uma thread própria faz as duas coisas.
-- TLS é emulada, cerca de 3,4 ns por acesso. Medir nos caminhos quentes antes de mudar algo.
+- As CPUs 2k e 2k+1 são o mesmo núcleo, e a 12 fica sozinha. As CPUs 0 a 7 dividem um L3 de 4 MiB, e as 8 a 12, outro. Uma linha de cache vai e volta em 58 ns dentro do grupo e em 470 ns entre grupos. Fixar threads funciona, de 0 a 12. Medido em 2026-12-29.
+- TLS é emulada: 4,3 ns por acesso no console, contra quase zero no PC, e 7,1% do quadro refeito no P+ (6.7).
 
-### 2.8 Mods sem JIT (decidida)
+### 2.8 Mods sem JIT (reaberta em 2026-12-29)
+
+**Por que reabriu:** o motivo era não haver memória executável no console. Há: no 14.42, um título instalado executou código escrito por ele em memória direta RWX, em duas vistas da mesma memória e trocando de RW para RX (`ps5/tests/machine_probe.cpp`, parte 5). E o interpretador é 21% do quadro refeito no rollback. O JIT que o runtime já traz (`docs/jit-design.md`) passa a ser tentado na 6.7. Ele não exige recompilar por mod e tem de dar os mesmos hashes que o interpretador. Até ele passar no console, vale o texto abaixo.
 
 Interpretador mais code variants (`-DCODE_VARIANTS`), como manda o plano. O alvo Switch força `HZS_VANILLA=1` (`horizon.c:990-994`) e não serve de precedente para mods: no PS5, mods são território novo.
 
