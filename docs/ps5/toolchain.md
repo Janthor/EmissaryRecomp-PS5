@@ -113,6 +113,10 @@ Medido em 2026-12-29: três execuções iguais em todas as colunas, em 9838 retr
 - **Falta provar que essa é a única diferença:** repetir com a faixa em `NSMBW_DET_HASH_SKIP` nos dois lados. Fazer antes do rollback entre PS5 e PC (Fase 6).
 - `NSMBW_LOG_FPS`, `BRAWL_PAD_SCRIPT` e as demais entram pelo `env.txt`. A `userdata` da pessoa foi trocada por uma nova durante o teste.
 
+### Save entre mods
+
+`ps5/tests/save_mods.sh` joga uma luta num build, grava o save e guarda o NAND, para abrir em outro build. Resultados e custo de cada mod em `planos/5.4-gestor-de-mods.md`.
+
 ### Recompilar
 
 - No PC, qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo. No build do PS5, não (seção 5).
