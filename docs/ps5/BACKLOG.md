@@ -66,8 +66,8 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 
 | | ID | Tarefa | Papel | Dep. |
 |---|---|---|---|---|
-| [ ] | 4.1 | Driver SDL de joystick, DualSense como controle de GameCube | dev-plataforma | 3.4 |
-| [ ] | 4.2 | Driver SDL de áudio | dev-plataforma | 2.6 |
+| [~] | 4.1 | Driver SDL de joystick, DualSense como controle de GameCube (`planos/4.1-controle-e-som.md`) | dev-plataforma | 2.8 |
+| [~] | 4.2 | Driver SDL de áudio, junto com a 4.1 | dev-plataforma | 2.6 |
 | [ ] | 4.3 | Saves: gravar, fechar, reabrir | dev-plataforma | 3.4 |
 | [ ] | 4.4 | Medir 4 personagens: CPU do jogo, GX, GPU e custo da TLS | qa | 4.1 |
 | [ ] | 4.5 | Otimizar o que a 4.4 mostrar | orquestrador decide | 4.4 |
