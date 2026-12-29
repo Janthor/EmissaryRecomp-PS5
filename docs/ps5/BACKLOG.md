@@ -27,6 +27,8 @@ As duas usam a mesma pasta de build do PS5 (`wt-4.8-traducao/build/ps5-game`), u
 
 **Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
 
+**Congelamento, 2026-12-29, causa desconhecida:** Project+, Yoshi's Story, Pikachu (jogador 1, controle de GameCube) contra Zelda (CPU), com o título da branch `ps5-4.12-adaptador-gc`. A imagem parou na entrada da Zelda, às 16:34:22, com o processo vivo e sem queda. O sistema já mostrava disco preso antes: um `fsync` do `kstuff.elf` começou às 16:29:55 e só voltou ao fechar o jogo (`fsync slow ms=745154`), e o ps5upload respondia `busy` desde 16:31:06. O "Erro no software do sistema" ao fechar é do `SceVoiceAndAgent` do console, não do jogo. Não há erro do adaptador no log, mas o driver não está descartado. Registros em `wt-4.12-adaptador-gc/build/qa-4.12c/travamento/`.
+
 ## Fase 0: planejamento
 
 - [x] Inventário, Horizon, precedentes, toolchain, portão gráfico
