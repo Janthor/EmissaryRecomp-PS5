@@ -58,6 +58,9 @@
 #if defined(__APPLE__)
 #include "display_timing_macos.h"
 #endif
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_present.h"
+#endif
 
 #include <aurora/aurora.h>
 
@@ -216,11 +219,13 @@ const Clock::time_point g_displayLockSince = Clock::now();  // the display link'
 
 void RefreshDisplayLockLocked(Clock::time_point now) {
     DisplayLock& d = g_displayLock;
+#if !defined(MKW_PLATFORM_PS5)  // the console's one present mode waits for the vblank, whatever V-Sync says
     if (!settings_overlay::VSync()) {
         d.valid = false;
         d.logged = false;
         return;
     }
+#endif
     if (d.lastQuery != Clock::time_point{} && now - d.lastQuery < 250ms) {
         return;
     }
@@ -287,6 +292,21 @@ void RefreshDisplayLockLocked(Clock::time_point now) {
                 d.valid ? (std::string("game clock locked at ") + std::to_string(k) + " refresh(es) per frame").c_str()
                         : "no whole fraction near 60 Hz; the game keeps its own clock");
     }
+#elif defined(MKW_PLATFORM_PS5)
+    // The console's VideoOut (ps5/src/videoout.c). A period that is neither of its refresh rates is not taken: the
+    // clock then runs at 59.94 Hz with no vblank to hold a phase to (no vblank time).
+    uint64_t periodNanos = 0, vblankNanos = 0;
+    const bool measured = ps5_vblank_read(&periodNanos, &vblankNanos) != 0;
+    d.period = std::chrono::nanoseconds(measured ? periodNanos : PS5_PERIOD_5994_NS);
+    d.k = static_cast<int>(std::lround(1e9 / static_cast<double>(d.period.count()) / 60.0));
+    d.vblank = measured ? Clock::time_point(std::chrono::nanoseconds(vblankNanos)) : Clock::time_point{};
+    d.valid = true;
+    static int s_lockedToVblank = -1;
+    if (s_lockedToVblank != static_cast<int>(measured)) {
+        s_lockedToVblank = measured;
+        RT_LOGF(RT_TAG_VI, "V-Sync: game clock at %d refresh(es) of %.3f ms per frame, %s\n", d.k, d.period.count() / 1e6,
+                measured ? "locked to the measured vblank" : "nominal (no measured vblank)");
+    }
 #else
     d.valid = false;
 #endif
@@ -299,6 +319,11 @@ std::chrono::nanoseconds LockedIntervalAfter(Clock::time_point retrace) {
         return std::chrono::nanoseconds(0);
     }
     const int64_t period = d.period.count();
+#if defined(MKW_PLATFORM_PS5)
+    if (d.vblank == Clock::time_point{}) {
+        return std::chrono::nanoseconds(period * d.k);
+    }
+#endif
     // Presents go out about 6.5 ms after their retrace (aurora's kNativePresentOffsetNanos): put that
     // moment halfway between two vblanks, the most room either way.
     constexpr int64_t kPresentOffset = 6'500'000;
@@ -1146,9 +1171,13 @@ void VI_HLE_PresentFrame(bool presentedXfb, bool paceToRetrace, bool atDisplayCo
         // monotonic: two frames sealed before lastRetrace advances would collide on one boundary and
         // burst-present, so a colliding anchor steps onto the next grid point instead of repeating it.
         uint64_t anchorNanos = baseNanos + intervalNanos;
+#if !defined(MKW_PLATFORM_PS5)
+        // Not on the console: its presents all wait for the vblank, and a catch-up frame stepping on would leave every
+        // later one a field behind its retrace for good. Two on one boundary: aurora's presenter keeps the newer.
         if (s_lastPresentAnchorNanos != 0 && anchorNanos <= s_lastPresentAnchorNanos) {
             anchorNanos = s_lastPresentAnchorNanos + intervalNanos;
         }
+#endif
         s_lastPresentAnchorNanos = anchorNanos;
         aurora_set_present_schedule(anchorNanos, intervalNanos);
     } else if (DetClock::Enabled() && presentedXfb) {
@@ -1409,6 +1438,18 @@ static void TickPacingWindow() {
                 p.holds ? p.holdMsSum / double(p.holds) : 0.0, p.holdMsMax, (unsigned long long)p.lateSlots,
                 (unsigned long long)p.superseded, (unsigned long long)p.queueDrops, p.refreshHz, p.shownPerSecond,
                 100.0 * p.unevenShare);
+#if defined(MKW_PLATFORM_PS5)
+        // A frame ready to its flip on screen, which frame latency (to the present call) does not reach.
+        ps5_flip_stats f{};
+        ps5_flip_take(&f);
+        const double vblankMs = (f.period_ns != 0 ? f.period_ns : PS5_PERIOD_5994_NS) / 1e6;
+        const double avgMs = f.flips != 0 ? f.total_ns / 1e6 / f.flips : 0.0;
+        RT_LOGF(RT_TAG_VI,
+                "flip: ready to screen avg %.2f max %.2f ms (avg %.2f max %.2f vblanks), %u flips (%u stamped by "
+                "VideoOut), measured vblank %.3f ms\n",
+                avgMs, f.max_ns / 1e6, avgMs / vblankMs, f.max_ns / 1e6 / vblankMs, f.flips, f.stamped,
+                f.period_ns / 1e6);
+#endif
     }
 }
 

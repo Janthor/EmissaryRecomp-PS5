@@ -63,6 +63,13 @@ for library in libSceAgc:agc_canary_link_stub libSceAgcDriver:agc_driver_canary_
     stubs+=("$link/stubs/$name.so")
 done
 
+# The display's timing (src/videoout.c), for a title that has the driver that flips
+own=("$link/shims.o")
+if [[ ${PS5_RADV:-1} != 0 ]]; then
+    cc -std=c11 -O2 -I "$tools/../include" -c "$tools/../src/videoout.c" -o "$link/videoout.o"
+    own+=("$link/videoout.o")
+fi
+
 # shellcheck source=/dev/null
 source "$vulkan/tools/radv-link.sh"
 radv_link_recipe "$vulkan" "$sdk" "$archive"
@@ -79,8 +86,8 @@ for name in printf vprintf fprintf vfprintf puts fputs putchar putc fputc fwrite
     radv_link_flags+=("--wrap=$name")
 done
 # src/shims.c stands in front of each libc function it has a __wrap_ for: sysconf, and those that
-# take a path, which a title's libc does not read when it is relative
-mapfile -t wraps < <("$sdk/bin/llvm-nm" --defined-only "$link/shims.o" | sed -n 's/.* T __wrap_//p')
+# take a path, which a title's libc does not read when it is relative. src/videoout.c: the flips.
+mapfile -t wraps < <("$sdk/bin/llvm-nm" --defined-only "${own[@]}" | sed -n 's/.* T __wrap_//p')
 for name in "${wraps[@]}"; do radv_link_flags+=("--wrap=$name"); done
 # A weak name nobody defines (the runtime's translations that only other builds have, the profiler's
 # hook) is null, as on the PC. As an import, the title converter would refuse it: no module exports it.
@@ -89,7 +96,7 @@ radv_link_flags+=(-z nodynamic-undefined-weak)
 elf=$link/title.elf
 "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \
     --version-script "$native/app-symbols.map" --exclude-libs=ALL -e _start -o "$elf" \
-    "$link/app_crt.o" "$link/shims.o" \
+    "$link/app_crt.o" "${own[@]}" \
     --start-group "${objects[@]}" "$sdk/target/lib/libc++experimental.a" --end-group \
     "${stubs[@]}" "${radv_link_inputs[@]}" --as-needed "$sdk"/target/lib/*.so
 
