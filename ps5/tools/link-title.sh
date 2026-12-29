@@ -75,7 +75,7 @@ for name in "${shims[@]}"; do radv_link_flags+=("--defsym=$name=ps5dl_$name"); d
 # src/console.c, which the caller links: what writes to standard output or error goes to klog and
 # the log file, and main starts with its checks; the ways a run ends flush the log (src/log_file.h)
 for name in printf vprintf fprintf vfprintf puts fputs putchar putc fputc fwrite perror write main \
-        abort _Exit _exit raise; do
+        abort exit _Exit _exit raise; do
     radv_link_flags+=("--wrap=$name")
 done
 # src/shims.c stands in front of each libc function it has a __wrap_ for: sysconf, and those that

@@ -48,7 +48,43 @@ int __real_main(int argc, char **argv);
 /* a log file on descriptor 1 or 2 would recurse through the wrapper below */
 #define LOG_WRITE __real_write
 #define LOG_KLOG(text) sceKernelDebugOutText(0, text)
+#define LOG_EXIT(status) title_exit(status)
+static _Noreturn void title_exit(int status);
 #include "log_file.h"
+
+/* How a title ends cleanly: the shell is asked to close it, does so later, and this must not return.
+ * The exit system call is answered with SIGSYS, which the console reports as a crash. */
+static _Noreturn void
+title_exit(int status)
+{
+   /* a clean end keeps what the files hold: the NAND's are not flushed after each write */
+   if (status == 0)
+      fflush(NULL);
+   printf("exit status %d\n", status);
+   sceSystemServiceLoadExec("exit", NULL);
+   for (;;)
+      sceKernelUsleep(100000);
+}
+
+/* exit() ends in libc's own _exit, which no wrapper reaches: the first handler registered runs after
+ * all the others and ends the title before it gets there */
+static int exit_status = -1;
+
+static void
+end_of_exit(void)
+{
+   fflush(NULL);
+   title_exit(exit_status);
+}
+
+_Noreturn void __real_exit(int status);
+
+_Noreturn void
+__wrap_exit(int status)
+{
+   exit_status = status;
+   __real_exit(status);
+}
 
 static int
 is_console(const FILE *stream)
@@ -224,6 +260,7 @@ __attribute__((constructor(101))) static void
 console_start(void)
 {
    sceSystemServiceHideSplashScreen();
+   atexit(end_of_exit);
    make_folder("/app0/userdata");
    make_folder("/app0/userdata/logs");
    make_folder("/app0/disc");
@@ -264,15 +301,12 @@ __wrap_main(int argc, char **argv)
    return __real_main(1, arguments);
 }
 
-/* The CRT calls this after main. exit() would be reported as a crash, so the shell is asked to
- * close the title; it does so later, and this must not return. */
+/* The CRT calls this after main */
 void
 catchReturnFromMain(int status)
 {
    fprintf(stderr, "main returned %d\n", status);
    fflush(NULL);
    log_finish();
-   sceSystemServiceLoadExec("exit", NULL);
-   for (;;)
-      sceKernelUsleep(100000);
+   title_exit(status);
 }

@@ -11,6 +11,8 @@
 static int klog_file = -1;
 #define LOG_WRITE write
 #define LOG_KLOG(text) ((void)!write(klog_file, text, strlen(text)))
+_Noreturn void __real__Exit(int status);
+#define LOG_EXIT(status) __real__Exit(status) /* a PC process may make the exit system call */
 #define LOG_BUFFER (1u << 20)
 #include "../src/log_file.h"
 

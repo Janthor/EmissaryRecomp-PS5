@@ -12,8 +12,11 @@
  * (atexit), abort, _Exit (std::terminate, the abort handler) and raise (the fault handler). A process
  * the kernel ends without any of them loses up to half a second.
  *
- * The includer defines LOG_WRITE (write() itself, unwrapped) and LOG_KLOG(text), and links with
- * --wrap for abort, _Exit, _exit and raise. console.c is that; tests/log_test.c runs it on the PC.
+ * _Exit and _exit end in LOG_EXIT: a title must not make the exit system call.
+ *
+ * The includer defines LOG_WRITE (write() itself, unwrapped), LOG_KLOG(text) and LOG_EXIT(status)
+ * (which does not return), and links with --wrap for abort, _Exit, _exit and raise. console.c is that;
+ * tests/log_test.c runs it on the PC.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -233,8 +236,6 @@ log_batch(void)
 }
 
 _Noreturn void __real_abort(void);
-_Noreturn void __real__Exit(int status);
-_Noreturn void __real__exit(int status);
 int __real_raise(int signal_number);
 
 _Noreturn void
@@ -248,14 +249,14 @@ _Noreturn void
 __wrap__Exit(int status)
 {
    log_finish();
-   __real__Exit(status);
+   LOG_EXIT(status);
 }
 
 _Noreturn void
 __wrap__exit(int status)
 {
    log_finish();
-   __real__exit(status);
+   LOG_EXIT(status);
 }
 
 /* The runtime's fault handler reports, then raises the signal again to die of it */
