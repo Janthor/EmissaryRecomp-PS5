@@ -44,7 +44,7 @@ Falta na 2.1: repetir do zero com a versão final. A pasta vazia passou (1 min 5
 | [x] | 2.5 | `MKW_PLATFORM_PS5` no CMake; runtime e Aurora compilam sem o jogo | dev-plataforma | 2.1 | `ninja` termina; testes do PC sem falha nova. 2026-12-28: `ps5/tools/build.sh` do zero, 26 títulos; PC em 61 de 67 |
 | [~] | 2.6 | Cola `ps5/src`: startup, caminhos em `/app0`, log no klog e em arquivo, `env.txt` | dev-plataforma | 2.5 | Título sobe e escreve o log |
 | [ ] | 2.7 | Testes do runtime que não usam o jogo, rodando no console | qa | 2.3, 2.4, 2.6 | Mesma linha de base do PC |
-| [ ] | 2.8 | Ligar o jogo; medir ELF e memória livre no `main` | dev-plataforma, qa | 1.2, 2.6 | O loop principal aparece no klog |
+| [~] | 2.8 | Ligar o jogo; medir ELF e memória livre no `main` | dev-plataforma, qa | 1.2, 2.6, 3.1 | O loop principal aparece no klog |
 
 ## Fase 3: imagem
 
