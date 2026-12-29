@@ -20,8 +20,8 @@ include_directories(BEFORE "${PS5_PORT_DIR}/ps5/include")
 set(CMAKE_C_COMPILER_LAUNCHER sh ${PS5_PORT_DIR}/ps5/tools/cc-init-array.sh)
 set(CMAKE_CXX_COMPILER_LAUNCHER sh ${PS5_PORT_DIR}/ps5/tools/cc-init-array.sh)
 
-# SDL3: threads, time and files as a FreeBSD has them; SDL_GPU on Vulkan. Video, audio and
-# joystick are SDL's dummies until the console's drivers exist.
+# SDL3: threads, time and files as a FreeBSD has them; SDL_GPU on Vulkan. Video, audio and joystick
+# drivers are the console's, in ps5/sdl (aurora's SDL patches add them); the dummy audio stays as the fallback.
 set(SDL_UNIX_CONSOLE_BUILD ON CACHE BOOL "" FORCE)
 foreach(on SDL_DUMMYVIDEO SDL_DUMMYAUDIO SDL_VIRTUAL_JOYSTICK SDL_VULKAN SDL_GPU)
     set(${on} ON CACHE BOOL "" FORCE)
