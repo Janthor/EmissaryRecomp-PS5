@@ -1,6 +1,7 @@
 // The parts of the title's glue that run on the PC too (build.sh --host): src/boot.h, include/ps5_disc.h
 // and the folders host_platform.cpp answers on the console. SPDX-License-Identifier: GPL-3.0-or-later
 #include "../src/boot.h"
+#include "../src/files_probe.h"
 #include "platform/host_platform.h"
 #include "ps5_disc.h"
 
@@ -11,6 +12,8 @@
 #include <string>
 
 namespace fs = std::filesystem;
+
+extern "C" char* ps5dl_getcwd(char* buffer, size_t size);  // src/shims.c
 
 namespace {
 
@@ -86,6 +89,20 @@ int main() {
     Check(RuntimePlatform::ExecutablePath() == fs::path("/app0/eboot.bin"), "executable");
     Check(RuntimePlatform::ExecutableDirectory() == fs::path("/app0"), "executable directory");
     Check(RuntimePlatform::ApplicationDataDirectory("WiiCompiled") == fs::path("/app0/userdata"), "user data");
+
+    char cwd[6];
+    Check(ps5dl_getcwd(cwd, sizeof cwd) == cwd && std::strcmp(cwd, "/app0") == 0, "cwd");
+    Check(!ps5dl_getcwd(cwd, 5) && errno == ERANGE, "cwd: short buffer");
+    Check(!ps5dl_getcwd(cwd, 0) && errno == EINVAL, "cwd: size 0");
+    for (const size_t size : {size_t{0}, size_t{1}, size_t{1024}}) {
+        char* const allocated = ps5dl_getcwd(nullptr, size);
+        Check(allocated && std::strcmp(allocated, "/app0") == 0, "cwd: no buffer");
+        std::free(allocated);
+    }
+
+    // What a PC answers "no such file" to, and nothing else
+    Check(Ps5::ProbeFiles(root / "proof") == "remove missing;is_regular_file /dsp_coef.bin;", "file operations");
+    Check(!fs::exists(root / "proof"), "file operations leave nothing");
 
     fs::remove_all(root);
     std::printf("glue: %s\n", failures ? "FAILED" : "ok");
