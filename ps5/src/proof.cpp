@@ -21,7 +21,8 @@ namespace {
 
 // Microseconds per call of what one NANDWrite does (task 2.8): its trace line to klog, the same line
 // appended to the log file, and 512 bytes of the save with fwrite, with and without fflush; the file
-// ones on a new file and on one of 8 MiB. 7 cases of 3 s at most each.
+// ones on a new file and on one of 8 MiB. Also klog records of 8 and 800 bytes, to tell a cost per byte
+// from one per call, and a printf through the batched log. 10 cases of 5 s at most each.
 void MeasureWrites() {
     using Clock = std::chrono::steady_clock;
     static const char zeros[1 << 20] = {};
@@ -30,21 +31,30 @@ void MeasureWrites() {
     line[79] = '\n';
     line[80] = 0;
 
-    const auto measure = [](const char* what, const char* size, auto&& call) {
+    const auto measure = [](const char* what, const char* size, auto&& call, int most = 500) {
         const auto start = Clock::now();
         auto now = start;
         int calls = 0;
         bool ok = true;
-        while (ok && calls < 500 && now - start < std::chrono::seconds(3)) {
+        while (ok && calls < most && now - start < std::chrono::seconds(5)) {
             ok = call();
             ++calls;
             now = Clock::now();
         }
+        // So that the result is in a batch of its own: klog gets only the first 4 KiB of each (log_file.h)
+        usleep(700000);
         std::printf("proof: write: %s, %s: %.1f us/call, %d calls%s\n", what, size,
                     std::chrono::duration<double, std::micro>(now - start).count() / calls, calls,
                     ok ? "" : ", FAILED");
     };
     measure("klog 80 bytes", "no file", [&] { return sceKernelDebugOutText(0, line) >= 0; });
+    char longest[801];
+    std::memset(longest, '.', 799);
+    longest[799] = '\n';
+    longest[800] = 0;
+    measure("klog 8 bytes", "no file", [&] { return sceKernelDebugOutText(0, line + 72) >= 0; }, 100);
+    measure("klog 800 bytes", "no file", [&] { return sceKernelDebugOutText(0, longest) >= 0; }, 100);
+    measure("printf 80 bytes", "batched", [&] { return std::printf("%s", line) == 80; });
 
     const char* const big = "/app0/userdata/measure-8MiB";
     const char* const empty = "/app0/userdata/measure-empty";

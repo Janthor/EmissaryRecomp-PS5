@@ -48,6 +48,9 @@ if $host; then
     "$cxx" "${flags[@]}" -std=c++20 -DMKW_PLATFORM_PS5=1 -I "$root/ps5/include" "$tests/glue_test.cpp" \
         "$runtime/src/platform/host_platform.cpp" "$out/obj/shims.o" -Wl,--gc-sections -o "$out/glue_test"
     "$out/glue_test"
+    "$cc" "${flags[@]}" "$tests/log_test.c" -Wl,--wrap=abort,--wrap=_Exit,--wrap=_exit,--wrap=raise \
+        -pthread -o "$out/log_test"
+    "$out/log_test"
     "$cxx" "$out"/obj/{main,libco,host_context,host_context_tests,fiber_stress_tests,lean_window_tests}.o -o "$out/tests"
     exec "$out/tests"
 fi
