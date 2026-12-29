@@ -103,7 +103,7 @@ O ramo libco é selecionado por `__linux__` ou macOS x86-64 (`host_context.cpp:2
 |---|---|---|---|---|
 | Pilha padrão de 64 KiB | Não verificado | `--wrap=pthread_create` dá 2 MiB de memória direta (`V/tools/radv-link.sh:39`; `P/src/threads.c`) | Igual | GPL-3.0-or-later |
 | Afinidade | Arquivo `placement.txt` para diagnóstico (`M/ps5/runtime/thread_placement_ps5.cpp`) | Não tem | Modelo do WindWaker: um núcleo para o guest, um para render (`WW/ps5/src/threads_ps5.cpp:30-39`) | MIT |
-| TLS | Teste próprio de linker (`ps5/tools/link_tls_check`) | TLS emulado do SDK | TLS emulado; custo de cerca de 3,4 ns por leitura (`P/docs/PROBE.md`, "Thread-local storage") | Temos 131 linhas com `thread_local` em `runtime/src`; medir o caminho quente |
+| TLS | TLS nativa, sem `-femulated-tls` (`M/ps5/cmake/ps5-cxx.cmake:14-21`). O `link_tls_check` só inspeciona o ELF no PC; o teste de console é `ps5/tests/cpp_abi_native.cpp`, sem resultado registrado | TLS emulado do SDK | TLS emulado; custo de cerca de 3,4 ns por leitura (`P/docs/PROBE.md`, "Thread-local storage") | Temos 131 linhas com `thread_local` em `runtime/src`; medir o caminho quente |
 
 A plataforma do Mihawk também corrige a ordem dos destrutores `thread_local` na saída da thread (`P/docs/PROBE.md`, "Thread exit").
 

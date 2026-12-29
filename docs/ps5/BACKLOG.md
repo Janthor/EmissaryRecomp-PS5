@@ -14,7 +14,7 @@ Escrito em 2026-12-29, 17 h. Trocar este bloco a cada marco: a pessoa responsáv
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
-1. **6.7, velocidade do quadro refeito:** medida no console; o passo d1 é ligar o JIT do runtime (`planos/6.7-velocidade.md`).
+1. **6.7, velocidade do quadro refeito:** medida no console. O passo d1 é ligar o JIT do runtime (`wt-6.7d-jit`); o d2 provou que a TLS nativa funciona e não custa nada; o d3 a leva ao jogo, sobre a branch do JIT (`planos/6.7-velocidade.md`).
 2. **Queda do console por lançamentos seguidos:** segunda vez, às 17:36 de 2026-12-29. No máximo 3 lançamentos por sessão; a regra inteira está em `toolchain.md`, seção 6.
 3. **Congelamento abaixo:** esperar que se repita, com a vigia ligada (`ps5/tests/vigia.py <console> <pasta>`, só leitura). Não há o que corrigir sem uma segunda ocorrência.
 
@@ -22,9 +22,9 @@ A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada 
 
 **No console:** o título da 4.12 (`eboot.bin` sha256 `5a6ee109…`), com o `userdata` da pessoa: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/`, `-29b/`, `-29c/` e `-29d/` (a última é de antes da rodada da 6.7, conferida por sha256 contra o console depois da queda). A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
 
-**Permissões no console:** apagar, regravar e fechar título pelo ps5upload pede confirmação na tela da pessoa, e um pedido sem resposta volta como falha. Avisar antes e juntar os pedidos. Ela pode desligar os pedidos abrindo o ps5upload com `PS5UPLOAD_MCP_ASK=0` (lido na documentação do programa, não testado); é escolha dela, não de um agente.
+**Permissões no console:** em 2026-12-29 a pessoa reabriu o ps5upload com `PS5UPLOAD_MCP_ASK=0`, que desliga os pedidos de confirmação dele, e pediu garantia de que nenhum agente apague nada indevido. **Ninguém mais confirma por nós: vale a regra "O que um agente pode mudar no console", em `toolchain.md`, seção 6**, e ela vai em todo pedido ao `qa`. Se o ps5upload for aberto sem a opção, os pedidos voltam, e um pedido sem resposta conta como falha.
 
-**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é o título de medidas da 6.7. `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`.
+**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é o título de teste da TLS (6.7, passo d2). `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`.
 
 **Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
 

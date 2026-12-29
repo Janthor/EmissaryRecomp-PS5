@@ -12,13 +12,14 @@
 #   PS5_CLANG        its --print-resource-dir names the compiler-rt to link (default setup.sh's)
 #   PS5_RADV=0       leave the Vulkan driver out, for a title that draws nothing
 #   PS5_EXTRA_STUBS  a stub .so for a module the SDK has none for, also given among the arguments
+#   PS5_LINKER_SCRIPT  a layout in place of PS5_Vulkan's (tests/tls_probe.ld)
 #
 # From PS5_WindWakerHD's ps5/tools/link-title.sh, changed for this port.
 # Copyright (C) 2026 Mihawk
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-[[ $# -ge 3 ]] || { sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[[ $# -ge 3 ]] || { sed -n '2,16s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 out=$1 sce_sys=$2
 shift 2
 tools=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -80,6 +81,7 @@ done
 # shellcheck source=/dev/null
 source "$vulkan/tools/radv-link.sh"
 radv_link_recipe "$vulkan" "$sdk" "$archive"
+[[ -z ${PS5_LINKER_SCRIPT:-} ]] || radv_linker_script=(-T "$PS5_LINKER_SCRIPT")
 # src/affinity.c stands in front of the platform's pthread_create wrap, which a copy of the archive renames
 platform=$link/libps5platform.a
 "$sdk/bin/llvm-objcopy" --redefine-sym __wrap_pthread_create=ps5_platform_pthread_create \

@@ -314,6 +314,20 @@ No console `SDL_getenv` devolve `NULL` para tudo que o título definiu com `sete
 3. Capture o klog na porta 3232 **antes** de lançar. Se a porta estiver fechada (o `klogsrv` não está no autoload), leia `GET /api/ps5/syslog/tail` do ps5upload em intervalos curtos: traz as linhas do kernel e dos títulos.
 4. Lance com `games_launch`. Um erro no retorno não prova que o título não subiu: uma vez veio `launch_sony_error_0x80940033` e o título rodou. Decida pelo klog.
 
+### O que um agente pode mudar no console
+
+Pedido da pessoa responsável em 2026-12-29, quando desligou as confirmações do ps5upload. Só o `qa` mexe no console.
+
+- **Apagar: nunca**, nem o que é nosso. O que sobrar de um teste é renomeado e listado no relatório; quem apaga é a pessoa, ou um agente com autorização dela para aquele arquivo.
+- **Escrever, regravar e renomear: só dentro de `/data/homebrew/PPSA99412` e `/data/homebrew/PPSA99413`.** Antes de regravar, cópia no PC conferida por sha256.
+- **`userdata` da pessoa** (save, mods, configuração): só renomear a pasta inteira e devolver, nunca escrever nela. Durante o teste ela se chama `userdata.pessoa-<tarefa>`: só `userdata` e nomes que começam com `userdata.pessoa` são protegidos. O teste prepara os arquivos dele em `userdata.teste-<tarefa>` e só então troca as pastas; depois da troca, o `userdata` do teste também não aceita escrita. No fim, conferir por sha256 contra a cópia.
+- **Mudança só pelas ferramentas MCP do ps5upload.** `curl` ou script contra o motor (porta 19113) ou contra o console serve só para ler: nada de POST, FTP ou envio ao carregador de ELF. A trava não vê o Bash.
+- **Fechar: só os nossos dois títulos.** Outro jogo ou aplicativo aberto é motivo para parar e avisar.
+- **Nunca:** desligar, reiniciar ou suspender o console, restaurar ou apagar save do sistema, desinstalar ou desregistrar título, limpar disco, matar processo, rodar comando no console, mudar o autoload ou os payloads.
+- O relatório lista cada escrita, renomeação e fechamento, com o caminho.
+
+Quem impõe isso é `.claude/hooks/trava-do-console.py`, desde que esteja ligado no `.claude/settings.json` da raiz de trabalho. Só a pessoa liga ou desliga. **Sem a trava ligada, nenhum agente usa o console:** antes de cada rodada, conferir que o item `mcp__ps5upload__.*` está no arquivo. Com ela, a leitura passa, a escrita passa só nas nossas pastas, e o resto pergunta à pessoa ou é negado. Uma negação é para parar e relatar, não para tentar por outro caminho.
+
 ### Ler o klog
 
 - As linhas do título começam com `[emissary] `. A última é `main returned <status>`.
