@@ -340,8 +340,16 @@ PATH_WRAP(int, -1, remove, (const char *path), (full))
 PATH_WRAP(int, -1, truncate, (const char *path, off_t length), (full, length))
 PATH_WRAP(int, -1, utime, (const char *path, const void *times), (full, times))
 PATH_WRAP(int, -1, utimes, (const char *path, const void *times), (full, times))
-/* std::filesystem::canonical */
-PATH_WRAP(char *, NULL, realpath, (const char *path, char *resolved), (full, resolved))
+/* std::filesystem::canonical. The console refuses libc's realpath to a title (EPERM), and libc++'s
+ * weakly_canonical then answers an empty path with no error: the platform's answer instead. */
+char *ps5_realpath(const char *path, char *resolved);
+
+char *
+__wrap_realpath(const char *path, char *resolved)
+{
+   TITLE_PATH(full, path, NULL);
+   return ps5_realpath(full, resolved);
+}
 
 int __real_rename(const char *from, const char *to);
 
