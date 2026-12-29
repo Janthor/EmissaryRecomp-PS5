@@ -8,23 +8,26 @@ Marcas: `[ ]` a fazer, `[~]` em andamento, `[x]` feito, `[!]` bloqueado. "Dep." 
 
 ## Retomar daqui
 
-Escrito em 2026-12-29, 17 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
+Escrito em 2026-12-29, 19 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
 
 **Pronto:** Brawl jogável no PS5 (Fase 4). A tela inicial escolhe entre Brawl puro, Project+, P+Ex e Brawl Minus, todos a 59,9 fps com 2 lutadores, só com o interpretador, e liga ou desliga mods de arquivo (5.4 e 5.5). O rollback funciona no console e concorda com o PC, mas é lento. O controle de GameCube funciona pelo adaptador (4.12): a pessoa jogou duas lutas inteiras com ele.
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
-1. **6.7, velocidade do quadro refeito:** medida no console. O passo d1 é ligar o JIT do runtime (`wt-6.7d-jit`); o d2 provou que a TLS nativa funciona e não custa nada; o d3 a leva ao jogo, sobre a branch do JIT (`planos/6.7-velocidade.md`).
+1. **6.7, velocidade do quadro refeito:** JIT e TLS nativa prontos no mesmo título, com os testes dos dois aprovados no console sem o jogo. **Falta medir o jogo**, em dois lançamentos: `BRAWL_JIT=0` e padrão. Os limites estão em `planos/6.7-velocidade.md`, passos d1 e d3.
+   - Título: `wt-6.7f-tls-jogo/build/titulo-6.7f-jogo/PPSA99412`, branch `ps5-6.7f-tls-jogo` (`90e0bd6`), que contém a `ps5-6.7d-jit`. As duas só entram em `ps5` depois da medida.
+   - A rodada das 19:07 de 2026-12-29 não começou: o console não respondia na rede, por causa desconhecida (desligado, em repouso ou caído). Nada foi escrito nele. O último lançamento, a suíte do JIT, tinha terminado bem às 18:51, sem aviso no syslog por mais de 60 s.
+   - Antes de repetir: a pessoa diz como o encontrou; cópia nova do `userdata`; a trava ligada.
 2. **Queda do console por lançamentos seguidos:** segunda vez, às 17:36 de 2026-12-29. No máximo 3 lançamentos por sessão; a regra inteira está em `toolchain.md`, seção 6.
 3. **Congelamento abaixo:** esperar que se repita, com a vigia ligada (`ps5/tests/vigia.py <console> <pasta>`, só leitura). Não há o que corrigir sem uma segunda ocorrência.
 
-A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada vez. Ela está com o título da 6.7a (`06b0ed2`), sem a spec do P+; o da 4.12 está em `wt-6.7-velocidade/build/titulo-4.12/`.
+A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada vez. Ela está com o título da 6.7f (JIT e TLS nativa, `90e0bd6`), sem a spec do P+; o da 4.12 está em `wt-6.7-velocidade/build/titulo-4.12/`.
 
 **No console:** o título da 4.12 (`eboot.bin` sha256 `5a6ee109…`), com o `userdata` da pessoa: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/`, `-29b/`, `-29c/` e `-29d/` (a última é de antes da rodada da 6.7, conferida por sha256 contra o console depois da queda). A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
 
 **Permissões no console:** em 2026-12-29 a pessoa reabriu o ps5upload com `PS5UPLOAD_MCP_ASK=0`, que desliga os pedidos de confirmação dele, e pediu garantia de que nenhum agente apague nada indevido. **Ninguém mais confirma por nós: vale a regra "O que um agente pode mudar no console", em `toolchain.md`, seção 6**, e ela vai em todo pedido ao `qa`. Se o ps5upload for aberto sem a opção, os pedidos voltam, e um pedido sem resposta conta como falha.
 
-**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é o título de teste da TLS (6.7, passo d2). `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`.
+**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a suíte de testes do JIT (6.7, passo d1). `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`.
 
 **Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
 
