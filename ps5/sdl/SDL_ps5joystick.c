@@ -71,8 +71,8 @@ SDL_COMPILE_TIME_ASSERT(ps5_trigger_param, sizeof(PS5_TriggerParam) == 120 && of
  *   mode 2, Weapon: resistance from a (2..7) to b (a+1..8), of strength c (0..8), then it gives way */
 #define PS5_EFFECT_SIZE 4
 static const Uint8 ps5_effect_off[PS5_EFFECT_SIZE] = { 0 };
-/* The click has to come just before the runtime counts L or R, at about 95% of the travel */
-static const Uint8 ps5_effect_gamecube[PS5_EFFECT_SIZE] = { 2, 7, 8, 8 };
+/* The click has to come just before the runtime counts L or R. The 6 was chosen on the controller, on the console, on 2026-12-29; it replaces 7, which was about 95% of the travel */
+static const Uint8 ps5_effect_gamecube[PS5_EFFECT_SIZE] = { 2, 6, 8, 8 };
 
 typedef struct
 {
