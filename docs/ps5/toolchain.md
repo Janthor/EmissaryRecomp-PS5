@@ -209,6 +209,10 @@ Nesta rede o endereço não resolve e o setup do PS5_Vulkan para no zlib. O `set
 
 O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identidade do git. Os arquivos já estão completos nesse ponto.
 
+### Armadilha 4: `SDL_getenv` não vê o `env.txt`
+
+No console `SDL_getenv` devolve `NULL` para tudo que o título definiu com `setenv`. O SDL copia o ambiente de `dlsym(RTLD_DEFAULT, "environ")`, que no título estático devolve 0 (medido em 2026-12-29). Use `SDL_getenv_unsafe`, que chama o `getenv` da libc. `SDL_GetHint` passa pelo mesmo lugar: um hint do SDL no `env.txt` não tem efeito, só `SDL_SetHint` no código.
+
 ## 6. Levar ao console
 
 1. Envie a pasta do título para `/data/homebrew/<TITLE_ID>` (MCP do ps5upload, `upload_dir`).
