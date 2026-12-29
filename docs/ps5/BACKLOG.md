@@ -74,6 +74,11 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [ ] | 4.6 | Replay da 1.4 no PS5 com os mesmos checksums | qa | 1.4, 3.4 |
 | [~] | 4.7 | Gatilhos adaptativos com o clique do GameCube (`planos/4.7-gatilhos.md`), pedido da pessoa responsável | dev-plataforma | 4.1 |
 | [ ] | 4.8 | `build-game.sh` reaproveita a tradução quando nenhuma função nativa mudou. Hoje retraduz sempre, e o `dotnet` pode morrer por falta de RAM | dev-plataforma | 2.9 |
+| [ ] | 4.9 | Atraso do controle, pedido da pessoa responsável (`planos/4.9-atraso.md`). Causa medida: o jogo roda a 60,00 Hz, a tela a 59,94, e a fila de quadros cresce até 150 ms | dev-plataforma | 4.8 |
+| [ ] | 4.10 | Saída acima de 1080p, 120 Hz e VRR, pedido da pessoa responsável (`planos/4.10-120hz-vrr.md`) | dev-graficos | 4.4, 4.9 |
+| [ ] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`) | dev-plataforma | 4.7, 4.8, 4.10 |
+
+Ordem sugerida na retomada: o teste dos gatilhos (4.7), que já está pronto e só precisa da pessoa; 4.8; 4.9; depois 4.10 e 4.11.
 
 Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, com `userdata` nova, o mesmo `Config.toml` e o mesmo `setting.txt`. O DualSense não pode alimentar a porta 1. O relógio do roteiro começa quando o cartão de abertura sai: se a diferença aparecer já nos menus, conferir isso primeiro.
 
