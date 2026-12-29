@@ -29,7 +29,9 @@ Saída: uma partida completa no PC, vanilla e P+ com code variants.
 
 Saída: o klog mostra o loop principal do jogo rodando.
 
-As tarefas 2.1 a 2.5 não dependem do dump e podem começar já.
+A 2.3 e a 2.4 dividem a worktree `wt-2.3-testes-console`: um só título roda os dois testes. A 2.5 parte da branch delas.
+
+Falta na 2.1: repetir do zero com a versão final. A pasta vazia passou (1 min 58 s) antes de entrarem o segundo SDK e a correção do `compiler-rt`.
 
 | | ID | Tarefa | Papel | Dep. | Pronto quando |
 |---|---|---|---|---|---|
@@ -37,7 +39,7 @@ As tarefas 2.1 a 2.5 não dependem do dump e podem começar já.
 | [x] | 2.2 | `ps5/tools/check-elf.sh`: recusar AVX-512 fora do BLAKE3 | dev-plataforma | | Reprova o ELF ruim e aprova o bom. 2026-12-28: `test-check-elf.sh` passa |
 | [~] | 2.3 | Teste de fibras: título mínimo com o libco do runtime | dev-plataforma, qa | 2.1 | Um milhão de trocas no 14.42, ou plano B aplicado |
 | [~] | 2.4 | Teste de memória: `mkw_lean_window_tests` sobre `ps5_shm` e `ps5_vrange` | dev-plataforma, qa | 2.1 | Passa no 14.42, espelhos da MEM1 compartilhados |
-| [ ] | 2.5 | `MKW_PLATFORM_PS5` no CMake; runtime e Aurora compilam sem o jogo | dev-plataforma | 2.1 | `ninja` termina; testes do PC sem falha nova |
+| [~] | 2.5 | `MKW_PLATFORM_PS5` no CMake; runtime e Aurora compilam sem o jogo | dev-plataforma | 2.1 | `ninja` termina; testes do PC sem falha nova |
 | [ ] | 2.6 | Cola `ps5/src`: startup, caminhos em `/app0`, log no klog e em arquivo, `env.txt` | dev-plataforma | 2.5 | Título sobe e escreve o log |
 | [ ] | 2.7 | Testes do runtime que não usam o jogo, rodando no console | qa | 2.3, 2.4, 2.6 | Mesma linha de base do PC |
 | [ ] | 2.8 | Ligar o jogo; medir ELF e memória livre no `main` | dev-plataforma, qa | 1.2, 2.6 | O loop principal aparece no klog |

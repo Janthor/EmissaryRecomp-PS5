@@ -55,6 +55,8 @@ Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 | Direta | 12 GiB | janela do guest, heap (`malloc`), RADV, pilhas de threads e de fibras |
 | Flexível | 448 MiB, cerca de 403 livres | imagem do ELF e o que o sistema exigir |
 
+O `param.json` pode pedir até 1 GiB de flexível (`kernel.flexibleMemorySize: 1073741824`); a diferença sai da direta. O PS5_WindWakerHD e o título do portão gráfico pedem assim. Fonte: comentário do `new-title.py` do PS5_VulkanTemplate; o efeito não foi medido por nós.
+
 O ELF vai conter todo o código traduzido. O tamanho dele e de onde sai essa memória não foram medidos; é a primeira medida da Fase 2.
 
 ### 2.4 Fibras (aberta)
