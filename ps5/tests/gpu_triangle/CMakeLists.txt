@@ -21,3 +21,7 @@ add_executable(gpu_triangle main.cpp ${CMAKE_CURRENT_BINARY_DIR}/triangle.vert.i
 target_compile_features(gpu_triangle PRIVATE cxx_std_20)
 target_include_directories(gpu_triangle PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(gpu_triangle PRIVATE ${AURORA_SDL3_TARGET})
+if(PS5_PORT_DIR)
+    # main.cpp keeps the VideoOut handle RADV opens, to time its vblanks
+    target_link_libraries(gpu_triangle PRIVATE --wrap=sceVideoOutOpen)
+endif()

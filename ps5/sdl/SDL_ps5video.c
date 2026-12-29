@@ -12,8 +12,9 @@
  * for the console: the "library" is RADV, linked into the title, and a window's
  * surface is VK_KHR_display's first display.
  *
- * SDL_PS5_DISPLAY=WIDTHxHEIGHT in the environment sets the size (default
- * 1920x1080).
+ * SDL_PS5_DISPLAY=WIDTHxHEIGHT[@HZ] in the environment sets the size (default
+ * 1920x1080) and, with HZ above 60, asks for 119.88 Hz. That takes a title whose
+ * param.json declares it, and a screen and console output that offer it.
  *
  * SPDX-License-Identifier: Zlib
  */
@@ -104,18 +105,21 @@ static bool PS5_Vulkan_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window,
         SDL_free(modes);
         return SDL_SetError("vkGetDisplayModePropertiesKHR: %d", result);
     }
-    /* The fastest mode of this size up to 60 Hz: 59.94, not the 119.88 a title may declare */
+    /* The fastest mode of this size up to what was asked: 59.94 unless SDL_PS5_DISPLAY asked for more */
+    const uint32_t limit = size->refresh_rate > 60.0f ? 120000 : 60000;
     for (uint32_t i = 0; i < count; i++) {
         const VkDisplayModeParametersKHR *mode = &modes[i].parameters;
+        SDL_LogInfo(SDL_LOG_CATEGORY_VIDEO, "ps5: mode offered %ux%u at %u mHz", mode->visibleRegion.width,
+                    mode->visibleRegion.height, mode->refreshRate);
         if (mode->visibleRegion.width == (uint32_t)size->w && mode->visibleRegion.height == (uint32_t)size->h &&
-            mode->refreshRate <= 60000 && mode->refreshRate > refresh) {
+            mode->refreshRate <= limit && mode->refreshRate > refresh) {
             best = i;
             refresh = mode->refreshRate;
         }
     }
     if (!refresh) {
         SDL_free(modes);
-        return SDL_SetError("VK_KHR_display has no %dx%d mode up to 60 Hz", size->w, size->h);
+        return SDL_SetError("VK_KHR_display has no %dx%d mode up to %u mHz", size->w, size->h, limit);
     }
 
     SDL_zero(info);
@@ -130,8 +134,8 @@ static bool PS5_Vulkan_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window,
     if (result != VK_SUCCESS) {
         return SDL_SetError("vkCreateDisplayPlaneSurfaceKHR: %d", result);
     }
-    SDL_LogInfo(SDL_LOG_CATEGORY_VIDEO, "ps5: surface mode %ux%u at %u mHz", info.imageExtent.width,
-                info.imageExtent.height, refresh);
+    SDL_LogInfo(SDL_LOG_CATEGORY_VIDEO, "ps5: surface mode %ux%u at %u mHz (asked up to %u mHz)",
+                info.imageExtent.width, info.imageExtent.height, refresh, limit);
     return true;
 }
 
@@ -145,18 +149,25 @@ static void PS5_Vulkan_DestroySurface(SDL_VideoDevice *_this, VkInstance instanc
 static bool PS5_VideoInit(SDL_VideoDevice *_this)
 {
     SDL_DisplayMode mode;
-    int w = 1920, h = 1080;
+    int w = 1920, h = 1080, hz = 60;
     const char *size = SDL_getenv("SDL_PS5_DISPLAY");
 
-    if (size && SDL_sscanf(size, "%dx%d", &w, &h) != 2) {
+    if (size && SDL_sscanf(size, "%dx%d@%d", &w, &h, &hz) < 2) {
         w = 1920;
         h = 1080;
+    }
+    /* RADV switches the output to 119.88 Hz whenever param.json declares it, whichever mode is then
+     * taken, and would flip at 120: unless that was asked for, it must not see the declaration */
+    if (hz <= 60) {
+        SDL_setenv_unsafe("PS5_VIDEOOUT_PARAM_JSON", "/dev/null", 1);
     }
     SDL_zero(mode);
     mode.format = SDL_PIXELFORMAT_XRGB8888;
     mode.w = w;
     mode.h = h;
-    mode.refresh_rate = 59.94f;
+    /* shortcut: says 119.88 even if the console then offers only 59.94; the "surface mode" log line
+     * has the truth. Report the mode taken when something paces itself by this */
+    mode.refresh_rate = hz > 60 ? 119.88f : 59.94f;
     return SDL_AddBasicVideoDisplay(&mode) != 0;
 }
 
