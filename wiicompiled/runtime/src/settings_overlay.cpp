@@ -2007,6 +2007,8 @@ void DrawStartupScreen() {
                 // Brawl Online's build: online play is the launcher's; no save states, fast-forward or the
                 // recomp's own netplay (a save state or fast-forward in a match would leave the other player).
                 const auto hint = GameLayout::Utf16("F10, Home or hold START = options");
+#elif defined(MKW_PLATFORM_PS5)
+                const auto hint = GameLayout::Utf16("Touchpad + OPTIONS, or hold OPTIONS outside a fight = options menu");
 #else
                 const auto hint = GameLayout::Utf16("F10 or Home = options   F5 / F7 = save / load state   F8 = fast-forward   F9 = online");
 #endif
@@ -2125,7 +2127,11 @@ void UpdateBootShaderState() {
 std::string StartButtonName() {
     int count = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&count);
+#if defined(MKW_PLATFORM_PS5)
+    std::string name = "Cross";  // no keyboard, also before a controller is up
+#else
     std::string name = "Enter";
+#endif
     if (ids != nullptr && count > 0) {
         SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[0]);
         switch (pad != nullptr ? SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_SOUTH) : SDL_GAMEPAD_BUTTON_LABEL_A) {

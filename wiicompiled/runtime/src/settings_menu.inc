@@ -74,6 +74,9 @@ void OpenFolder(const std::filesystem::path& folder) {
 }
 
 #include "settings_video.inc"  // quality presets, anti-aliasing, V-Sync's automatic setting, picture adjustments
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_menu.inc"  // the console's rows and texts (ps5/include)
+#endif
 
 // The screen the game is on, with 2 or more (bug #637). It shows where the game is now, also after it was moved by hand
 // (Win+Shift+Arrow): the row only moves it when changed, and the screen it is on is kept for the next start
@@ -657,6 +660,9 @@ std::vector<MenuRow> TabRows(int tab) {
 #endif
     default: break;
     }
+#if defined(MKW_PLATFORM_PS5)
+    Ps5Texts(rows);
+#endif
 #if !MKW_BRAWL_ONLINE_CORE && !defined(MKW_PLATFORM_PS5)  // no restart from the game on the PS5
     if (g_menu.restartNeeded && (tab == kTabMods || tab == kTabControls || tab == kTabGraphics))
         rows.push_back({"Restart now", "RESTART", "Some changes here take effect after a restart.",
@@ -924,6 +930,12 @@ void FooterDraw(const MK::Canvas& c) {
                                  {0, "B", 0xD8392BFFu, "back"}, {1, "START", 0x6A7090FFu, "close"}};
     const Prompt keyboard[] = {{2, "ENTER", 0, "choose"}, {2, "<>", 0, "change"}, {2, "ESC", 0, "back"}, {2, "F10", 0, "close"}};
     const Prompt* list = pad ? controller : keyboard;
+#if defined(MKW_PLATFORM_PS5)  // the DualSense's buttons, always: there is no keyboard
+    const bool circle = Ps5ConfirmIsCircle();
+    const Prompt dualSense[] = {{0, circle ? "O" : "X", 0x3C6FD1FFu, "choose"}, {1, "<>", 0x4A5272FFu, "change"},
+                                {0, circle ? "X" : "O", 0xD8392BFFu, "back"}, {1, "OPTIONS", 0x6A7090FFu, "close"}};
+    list = dualSense;
+#endif
     constexpr float kWordSize = 15, kGap = 7, kSpace = 30;
     float total = 0;
     for (int i = 0; i < 4; ++i) {
@@ -1150,10 +1162,15 @@ void DrawOptionsMenu() {
         float tx = -442 + titleW + 26;
         const bool rowsTab = g_menu.tab != kTabResume && g_menu.tab != kTabOnline && g_menu.tab != kTabQuit;
         const bool padPrompts = MK::LastInputController() && rowsTab;
-        if (padPrompts) tx += ButtonGlyph(c, 1, "L", tx, 199 + rise, 0x4A5272FFu) + 10;
+#if defined(MKW_PLATFORM_PS5)
+        const char *const prevTab = "L1", *const nextTab = "R1";
+#else
+        const char *const prevTab = "L", *const nextTab = "R";
+#endif
+        if (padPrompts) tx += ButtonGlyph(c, 1, prevTab, tx, 199 + rise, 0x4A5272FFu) + 10;
         const float nameW = MK::HaveVectorFonts() ? std::min(200.0f, MK::VTextWidth(c, MK::Fonts().display, kTabNames[g_menu.tab], 24 * 0.94f)) : 200.0f;
         MK::Text(c, *MK::TitleFont(), kTabNames[g_menu.tab], tx, 198 + rise, 24, MK::kSnow, 0xFFC86AFFu, 0, 200, true);
-        if (padPrompts) ButtonGlyph(c, 1, "R", tx + nameW + 10, 199 + rise, 0x4A5272FFu);
+        if (padPrompts) ButtonGlyph(c, 1, nextTab, tx + nameW + 10, 199 + rise, 0x4A5272FFu);
         MK::SmashBall(c, 404, 200 + rise, 52, c.t * 0.35f);
 
         // Tabs.
