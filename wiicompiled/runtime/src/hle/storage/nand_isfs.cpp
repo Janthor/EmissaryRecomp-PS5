@@ -512,7 +512,9 @@ extern "C" int32_t NAND_IOS_Write_HLE(uint32_t fd, uint32_t bufferPtr, uint32_t 
     }
     
     size_t bytesWritten = std::fwrite(buffer, 1, length, handle->file);
+#if !defined(MKW_PLATFORM_PS5)  // as NANDWrite_HLE (nand_api.cpp): the close flushes
     std::fflush(handle->file);
+#endif
     handle->written = true;
     handle->position += static_cast<uint32_t>(bytesWritten);
     
