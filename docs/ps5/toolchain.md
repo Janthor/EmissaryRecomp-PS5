@@ -38,8 +38,10 @@ cmake -G Ninja -S wiicompiled/runtime -B build/pc-tests \
 ninja -C build/pc-tests -j5 -k 0
 ninja -C build/pc-tests mkw_cr_logical_tests mkw_cr_field_tests \
   mkw_module_function_match_tests mkw_host_fma_tests mkw_det_clock_tests
-ctest --test-dir build/pc-tests -j5 --timeout 120
+prlimit --core=1 ctest --test-dir build/pc-tests -j5 --timeout 120
 ```
+
+O `prlimit` evita que o aborto conhecido do `mkw_save_states_tests` vire um aviso de programa fechado, com som, na área de trabalho da pessoa.
 
 O segundo `ninja` é necessário: o CMake marca esses cinco testes como `EXCLUDE_FROM_ALL`, e sem ele o `ctest` os dá como falha.
 
@@ -193,7 +195,7 @@ O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identida
 
 1. Envie a pasta do título para `/data/homebrew/<TITLE_ID>` (MCP do ps5upload, `upload_dir`).
 2. Registre com `games_register` na primeira vez. O FTP não é necessário.
-3. Capture o klog na porta 3232 **antes** de lançar.
+3. Capture o klog na porta 3232 **antes** de lançar. Se a porta estiver fechada (o `klogsrv` não está no autoload), leia `GET /api/ps5/syslog/tail` do ps5upload em intervalos curtos: traz as linhas do kernel e dos títulos.
 4. Lance com `games_launch`. Um erro no retorno não prova que o título não subiu: uma vez veio `launch_sony_error_0x80940033` e o título rodou. Decida pelo klog.
 
 ### Ler o klog
