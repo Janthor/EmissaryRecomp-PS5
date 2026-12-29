@@ -188,7 +188,7 @@ O console transmite pelo ProsperoSunshine 1.0.0-rc.5 (`PPSA47989`, GPL-3.0) e o 
 
 ```sh
 # o espaço antes de PS5 faz parte do nome
-~/.local/bin/Moonlight-6.2.0-x86_64.AppImage stream 192.168.3.110 " PS5 Screen" --1080 --fps 60 --display-mode windowed
+~/.local/bin/Moonlight-6.2.0-x86_64.AppImage stream 192.168.3.110 " PS5 Screen" --1080 --fps 60 --display-mode windowed --no-performance-overlay --no-quit-after
 ```
 
 - Depois de reiniciar o console, envie `~/.local/share/prosperosunshine/prospero_sunshine.elf` ao carregador de ELF (`payloads_send`, porta 9021). Não está no autoload.
