@@ -203,6 +203,12 @@ O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identida
 - As mesmas linhas ficam em `/app0/userdata/logs/emissary.log`; as da execução anterior, em `emissary.previous.log`.
 - São normais no fechamento: `Kill for LoadExec`, `Exit spawn failed : 0x80aa001a ELF path=exit` e `CRASH KILL_END`. Sozinhos, não indicam crash.
 
+### Travamento em 2026-12-29
+
+Às 00:35 o console parou de responder e reiniciou, no 16º lançamento seguido do `PPSA99413` em cerca de 4 minutos, com o Moonlight conectado. O teste tinha terminado bem (`main returned 0`). As últimas linhas do klog são do sistema: `SceVideoRecSrv ... OnAppLaunchEnd is running for 40004 msec` e `CheckExecAppTimeout ... Force state to 'STOP'`. Não há linha de kernel panic, e a causa não foi provada. A suspeita é a soma de lançamentos rápidos com a captura de tela do ProsperoSunshine.
+
+Até haver prova: pelo menos 20 s entre um fechamento e o próximo lançamento, stream desligado em rodadas com muitos títulos, e parar se uma dessas linhas aparecer.
+
 ### Ver a tela no PC
 
 O console transmite pelo ProsperoSunshine 1.0.0-rc.5 (`PPSA47989`, GPL-3.0) e o PC recebe pelo Moonlight 6.2.0. Os dois estão instalados e pareados desde 2026-12-28, a pedido da pessoa responsável. O Remote Play oficial recusa a sessão neste console (`80108b12`).
