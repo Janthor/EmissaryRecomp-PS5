@@ -32,7 +32,14 @@ int main() {
         say("disc image", image);
     }
 
-    // The runtime asks for it in a few places, and the console may refuse
+    // Whether a path relative to the working directory lands in /app0: the file is the one above
+    std::FILE* const relative = std::fopen("userdata/Config.toml", "rb");
+    std::printf("proof: relative userdata/Config.toml %s\n", relative ? "opened" : "not opened");
+    if (relative) {
+        std::fclose(relative);
+    }
+
+    // The runtime asks for it in a few places; libc's own faults (ps5dl_getcwd, src/shims.c)
     const auto current = std::filesystem::current_path(ec);
     std::printf("proof: current path %s\n", ec ? ec.message().c_str() : current.string().c_str());
     std::printf("proof: done\n");

@@ -12,6 +12,8 @@
 
 namespace fs = std::filesystem;
 
+extern "C" char* ps5dl_getcwd(char* buffer, size_t size);  // src/shims.c
+
 namespace {
 
 int failures = 0;
@@ -86,6 +88,16 @@ int main() {
     Check(RuntimePlatform::ExecutablePath() == fs::path("/app0/eboot.bin"), "executable");
     Check(RuntimePlatform::ExecutableDirectory() == fs::path("/app0"), "executable directory");
     Check(RuntimePlatform::ApplicationDataDirectory("WiiCompiled") == fs::path("/app0/userdata"), "user data");
+
+    char cwd[6];
+    Check(ps5dl_getcwd(cwd, sizeof cwd) == cwd && std::strcmp(cwd, "/app0") == 0, "cwd");
+    Check(!ps5dl_getcwd(cwd, 5) && errno == ERANGE, "cwd: short buffer");
+    Check(!ps5dl_getcwd(cwd, 0) && errno == EINVAL, "cwd: size 0");
+    for (const size_t size : {size_t{0}, size_t{1}, size_t{1024}}) {
+        char* const allocated = ps5dl_getcwd(nullptr, size);
+        Check(allocated && std::strcmp(allocated, "/app0") == 0, "cwd: no buffer");
+        std::free(allocated);
+    }
 
     fs::remove_all(root);
     std::printf("glue: %s\n", failures ? "FAILED" : "ok");

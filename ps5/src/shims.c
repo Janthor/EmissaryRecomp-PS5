@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  */
 #include <errno.h>
+#include <stdlib.h>
+#include <string.h>
 
 /* Nothing a title writes to is a terminal: its output goes to klog. */
 int
@@ -113,6 +115,23 @@ ps5dl_gai_strerror(int code)
 {
    (void)code;
    return "name resolution is not available";
+}
+
+/* Not a null import: libc's getcwd calls a __getcwd that only libkernel_sys has, and jumps to a
+ * bad address. The answer is the title's one folder, wherever the process really is. */
+char *
+ps5dl_getcwd(char *buffer, size_t size)
+{
+   static const char folder[] = "/app0";
+   if (buffer && size < sizeof folder) {
+      errno = size ? ERANGE : EINVAL;
+      return NULL;
+   }
+   if (!buffer)
+      buffer = malloc(size > sizeof folder ? size : sizeof folder);
+   if (buffer)
+      memcpy(buffer, folder, sizeof folder);
+   return buffer;
 }
 
 /* lstat does not work for a title (anything but a missing file's ENOENT made
