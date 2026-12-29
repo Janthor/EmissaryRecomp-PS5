@@ -195,7 +195,9 @@ Medido por nós no 14.42 em 2026-12-29, 500 chamadas de cada (`ps5/src/proof.cpp
 
 O nosso título fazia as três primeiras a cada `NANDWrite`, na thread do jogo: a linha de rastro no klog, a mesma linha no arquivo e o `fflush` do save. Dá cerca de 5 ms, os 223 `NANDWrite` por segundo do começo da criação do save. Eram do rastro 21.774 das 22.453 linhas do log.
 
-Depois o ritmo caiu para 17 a 18 por segundo, sem causa provada. A hipótese é o orçamento de escrita: se cada `write` pequeno gastar um bloco de 64 KiB, 18 x 2 x 64 KiB dá 2,2 MiB/s, igual ao teto.
+O klog custa por byte, cerca de 43 µs. No menu principal, o relatório de fps escreve cerca de 4,2 KB em 15 linhas a cada 2 s; a conta prevê 182 ms, e o quadro mais longo de cada janela levou de 177 a 182 ms. Por chamada seriam só 52 ms. Juntar linhas em um registro, portanto, não economiza nada no klog.
+
+Depois o ritmo da criação do save caiu para 17 a 18 por segundo, sem causa provada. A hipótese é o orçamento de escrita: se cada `write` pequeno gastar um bloco de 64 KiB, 18 x 2 x 64 KiB dá 2,2 MiB/s, igual ao teto.
 
 O Mario Kart passou por algo pior: o laço de quadros ficou preso de 15 a 19 s em um `fprintf` para arquivo, durante a corrida (`M/ps5/runtime/async_log.h:4-10`).
 
