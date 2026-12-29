@@ -63,6 +63,9 @@ extern std::atomic_bool g_auroraFrameActive;
 extern "C" void aurora_gx_present_last_display_copy();
 extern "C" void aurora_gx_sync();  // aurora.cpp: wait for Aurora's GX thread
 
+// Without BRAWL_ONLINE_ROOT there is no core side to link: the stubs at the end stand in for all of this.
+#if MKW_BRAWL_ONLINE_CORE
+
 namespace {
 
 thread_local CpuContext* t_ctx = nullptr;
@@ -1006,3 +1009,48 @@ void PadThreadUpdated(CpuContext* ctx) {
 }
 
 }  // namespace BrawlOnlineCore
+
+#else  // !MKW_BRAWL_ONLINE_CORE
+
+// Each entry point as it answers with the core off (Enabled() false).
+namespace BrawlOnlineCore {
+
+bool Enabled() { return false; }
+void Start() {}
+void Shutdown() {}
+void RunLoop(CpuContext* ctx, Pass pass) { pass(ctx); }
+bool FrameEnd(CpuContext*) { return false; }
+void LoopEnd(CpuContext*) {}
+bool DrivesLoop() { return false; }
+uint32_t SoundHook(CpuContext*, uint32_t pc) { return pc; }
+void StageCreate(CpuContext*) {}
+void StageFile(CpuContext*) {}
+void PadRead(CpuContext*) {}
+void PadThreadUpdated(CpuContext*) {}
+void HarnessPads(void*) {}
+void HarnessPeekPads(void*) {}
+void HostPadsRead(void*) {}
+void TracePresent(std::chrono::steady_clock::time_point, std::chrono::steady_clock::time_point, bool) {}
+bool SampleForSuggestions() { return false; }
+void NoteLocalPads(const void*) {}
+void DrawUi(float) {}
+bool UiBlocksInput() { return false; }
+void ApplyDolphinControls(PADStatus*, bool) {}
+bool DolphinControlsRumble(int32_t, bool) { return false; }
+bool Playback() { return false; }
+bool InSession() { return false; }
+int32_t MotorPad(int32_t chan, uint32_t* generation) {
+    *generation = 0;
+    return chan;
+}
+bool DolphinControlsActive() { return false; }
+int DolphinControlsSiDevice(int) { return 0; }
+std::string DolphinControlsDevice(int) { return {}; }
+bool DolphinControlsUseKey(const char*) { return false; }
+bool DolphinControllersAvailable() { return false; }
+bool DolphinControllersShowing() { return false; }
+bool OpenDolphinControllers() { return false; }
+
+}  // namespace BrawlOnlineCore
+
+#endif  // MKW_BRAWL_ONLINE_CORE
