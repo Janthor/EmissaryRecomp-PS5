@@ -326,7 +326,7 @@ Pedido da pessoa responsável em 2026-12-29, quando desligou as confirmações d
 - **Nunca:** desligar, reiniciar ou suspender o console, restaurar ou apagar save do sistema, desinstalar ou desregistrar título, limpar disco, matar processo, rodar comando no console, mudar o autoload ou os payloads.
 - O relatório lista cada escrita, renomeação e fechamento, com o caminho.
 
-Quem impõe isso é `.claude/hooks/trava-do-console.py`, ligado em `.claude/settings.json` da raiz de trabalho: a leitura passa, a escrita passa só nas nossas pastas, e o resto pergunta à pessoa ou é negado. Uma negação é para parar e relatar, não para tentar por outro caminho.
+Quem impõe isso é `.claude/hooks/trava-do-console.py`, desde que esteja ligado no `.claude/settings.json` da raiz de trabalho. Só a pessoa liga ou desliga. **Sem a trava ligada, nenhum agente usa o console:** antes de cada rodada, conferir que o item `mcp__ps5upload__.*` está no arquivo. Com ela, a leitura passa, a escrita passa só nas nossas pastas, e o resto pergunta à pessoa ou é negado. Uma negação é para parar e relatar, não para tentar por outro caminho.
 
 ### Ler o klog
 
