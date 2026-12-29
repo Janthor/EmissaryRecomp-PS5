@@ -151,6 +151,20 @@ Cada teste vira um título em `build/ps5/<teste>.title/PPSA99413`, já aprovado 
 - Todos usam o mesmo ID, então vai um por vez ao console.
 - Os links são feitos um por vez, porque o `radv-link.sh` grava um temporário de nome fixo em `ref/PS5_Vulkan/build`. Não ligue títulos em duas worktrees ao mesmo tempo.
 - O Clang para PS5 escreve os construtores em `.ctors`, na ordem inversa da que o CRT percorre. O `ps5/tools/cc-init-array.sh` corrige isso em toda compilação.
+- Símbolo fraco sem provedor precisa de `-z nodynamic-undefined-weak`: o conversor recusa qualquer import que nenhum módulo exporta. O `link-title.sh` já passa a opção.
+
+Para o jogo, a partir da imagem do disco:
+
+```sh
+ps5/tools/build-game.sh "<disco.rvz>"    # título em build/ps5-game/native/WiiCompiled.title/PPSA99412
+```
+
+Traduz em `build/ps5-game/translate` e compila em `build/ps5-game/native`. Medido em 2026-12-29, 4 jobs: 616 s do zero, pico de 5,0 GB de RAM; só religar, 80 s.
+
+- `.text` tem 161,4 MB e `.rodata`, 45,1 MB. A imagem na memória ocupa 246,8 MiB, e o `eboot.bin`, 245 MB.
+- O tradutor em .NET com GC de servidor estoura a RAM do PC. O script usa `DOTNET_gcServer=0`.
+- O `ninja` não religa quando só mudam os scripts de link ou os shims. Apague o alvo `WiiCompiled` antes.
+- Os símbolos para resolver o endereço de uma falha ficam em `WiiCompiled.title/link/title.elf`.
 
 Para o título de teste do RADV:
 
@@ -201,7 +215,8 @@ O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identida
 ### Ler o klog
 
 - As linhas do título começam com `[emissary] `. A última é `main returned <status>`.
-- `printf` do console não passa pelo `stdout` do SDK: trocar o `stdout` não o leva ao klog. O `link-title.sh` desvia as funções de escrita para o `ps5/src/console.c`, que escreve no klog na hora. Ficam de fora `fputws`, `fwprintf` e `write` direto nos descritores 1 e 2.
+- `printf` do console não passa pelo `stdout` do SDK: trocar o `stdout` não o leva ao klog. O `link-title.sh` desvia as funções de escrita para o `ps5/src/console.c`, que escreve no klog na hora. O `write` nos descritores 1 e 2 também vai para lá. Ficam de fora `fputws` e `fwprintf`.
+- Cada byte no klog custa cerca de 43 µs a quem escreve (`precedentes.md`, seção 2.11). O build de 2026-12-29 (`9876298`) paga isso na thread do jogo: o relatório de fps segura um quadro por cerca de 180 ms a cada 2 s.
 - As mesmas linhas ficam em `/app0/userdata/logs/emissary.log`; as da execução anterior, em `emissary.previous.log`.
 - São normais no fechamento: `Kill for LoadExec`, `Exit spawn failed : 0x80aa001a ELF path=exit` e `CRASH KILL_END`. Sozinhos, não indicam crash.
 

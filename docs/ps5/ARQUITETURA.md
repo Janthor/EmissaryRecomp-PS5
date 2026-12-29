@@ -44,7 +44,7 @@ Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 
 - **Escritas são detectadas por software.** Nem os mods nem o rollback precisam de `mprotect` com tratamento de falha (`inventario.md`, seção 3).
 - **Não usar o caminho POSIX.** `shm_open` cobra cada vista da memória flexível, e só há cerca de 403 MiB livres. A soma de pior caso não cabe.
-- `Reserve`, `Commit`, `MapSharedViews` e `Protect`, em `lean_window.cpp`, têm um ramo PS5 sobre `ps5_vrange_*` e `ps5_shm_*` da `libps5platform`; `MapShared` usa essas. Em 2026-12-28, `mkw_lean_window_tests` passou no 14.42, com os espelhos da MEM1 compartilhados. Falta provar com o jogo ligado.
+- `Reserve`, `Commit`, `MapSharedViews` e `Protect`, em `lean_window.cpp`, têm um ramo PS5 sobre `ps5_vrange_*` e `ps5_shm_*` da `libps5platform`; `MapShared` usa essas. Em 2026-12-28, `mkw_lean_window_tests` passou no 14.42, com os espelhos da MEM1 compartilhados. Em 2026-12-29 o jogo rodou sobre ela até o menu principal.
 - Memória direta liberada volta com o conteúdo antigo. Zerar sempre ao obter.
 - Os espelhos da MEM1 precisam ser vistas da mesma memória, como no PC. Não copiar o comportamento do Switch, que não os compartilha.
 
@@ -57,7 +57,7 @@ Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 
 O `param.json` pode pedir até 1 GiB de flexível (`kernel.flexibleMemorySize: 1073741824`); a diferença sai da direta. O PS5_WindWakerHD e o título do portão gráfico pedem assim. Fonte: comentário do `new-title.py` do PS5_VulkanTemplate; o efeito não foi medido por nós. O título do portão abriu com 1 GiB no 14.42, mas as notas da `1.0.0-rc.3` do ProsperoSunshine dizem que o 13.42 recusa esse valor com `CE-105773-3` e aceita 512 MiB. Se o port for distribuído para outros firmwares, conferir.
 
-O ELF contém todo o código traduzido. No PC, a imagem vanilla na memória tem perto de 197 MB (`toolchain.md`, seção 4), menos que os 403 MiB livres da flexível. Com code variants será maior. O tamanho do ELF do PS5 e de onde sai essa memória no console não foram medidos (tarefa 2.8).
+O ELF contém todo o código traduzido. No PS5, a imagem vanilla na memória tem 246,8 MiB. Medido no 14.42 em 2026-12-29, ao entrar no `main` do jogo: 208 MiB livres de flexível e 12254 MiB de direta. Com code variants a imagem será maior; conferir na Fase 5 se ainda cabe.
 
 ### 2.4 Fibras (provada)
 
@@ -96,8 +96,9 @@ O netplay exige que PS5 e PC calculem igual.
 
 ### 2.7 Threads (decidida)
 
-- Contar 13 CPUs, não 16. `hardware_concurrency()` mente (`inventario.md`, risco 9).
-- `pthread_create` passa pela `libps5platform`: pilha de 2 MiB em memória direta, em vez de 64 KiB.
+- Contar 13 CPUs, não 16. `hardware_concurrency()` mente (`inventario.md`, risco 9). O `sysconf` do título passa pelo `ps5_sysconf`, que responde 13; não conferido no console.
+- `pthread_create` passa pela `libps5platform`: pilha de 2 MiB em memória direta, em vez de 64 KiB. A thread principal do título também tem 2 MiB; no PC, o jogo usa 136 KiB dela.
+- A thread do jogo não escreve no klog nem em arquivo de log: uma linha de 80 bytes custa 3,45 ms no klog e 0,75 ms no arquivo (`precedentes.md`, seção 2.11). Uma thread própria faz as duas coisas.
 - TLS é emulada, cerca de 3,4 ns por acesso. Medir nos caminhos quentes antes de mudar algo.
 
 ### 2.8 Mods sem JIT (decidida)
@@ -142,7 +143,7 @@ O binário contém código do jogo e nunca é distribuído.
 
 | # | Pergunta | Quem responde | Fase |
 |---|---|---|---|
-| 1 | O build traduzido cabe e carrega como título? | Primeiro ELF | 2 |
+| 1 | O build traduzido cabe e carrega como título? | Respondida: sim (2.3) | 2 |
 | 2 | O libco funciona sem mudança? | Respondida: sim (2.4) | 2 |
 | 3 | A janela lean com espelhos monta em memória direta? | Respondida: sim (2.2) | 2 |
 | 4 | O SDL_GPU aceita este RADV e cria a swapchain? | Respondida: sim (2.1) | 3 |
