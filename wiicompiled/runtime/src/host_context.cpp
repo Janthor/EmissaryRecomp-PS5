@@ -25,7 +25,7 @@
 
 extern "C" void mkw_co_switch(void** targetSp, void** sourceSp);
 extern "C" void* mkw_co_init(void* stackTop, void (*entry)(void*), void* argument);
-#elif defined(__linux__) || (defined(__APPLE__) && defined(__x86_64__))
+#elif defined(__linux__) || defined(MKW_PLATFORM_PS5) || (defined(__APPLE__) && defined(__x86_64__))
 #include <libco.h>
 
 #include <cstdlib>
@@ -33,6 +33,9 @@ extern "C" void* mkw_co_init(void* stackTop, void (*entry)(void*), void* argumen
 #include <sys/mman.h>
 #include <unistd.h>
 #include <unordered_map>
+#if defined(MKW_PLATFORM_PS5)
+#include <ps5platform/shm.h>
+#endif
 #else
 #error "HostContext needs a supported cooperative-context backend"
 #endif
@@ -297,7 +300,7 @@ void Switch(Handle target)
     g_current = source;
 }
 
-#elif defined(__linux__) || (defined(__APPLE__) && defined(__x86_64__))
+#elif defined(__linux__) || defined(MKW_PLATFORM_PS5) || (defined(__APPLE__) && defined(__x86_64__))
 
 // ThreadSanitizer builds: libco switches stacks behind TSan's back, which then mixes up the fibers' shadow stacks and
 // reports nonsense. Its fiber API keeps it informed (compiled only under -fsanitize=thread).
@@ -329,6 +332,38 @@ struct Context {
 
 thread_local Context* g_current = nullptr;
 thread_local std::unordered_map<cothread_t, Context*> g_contexts;
+
+#if defined(MKW_PLATFORM_PS5)
+// Direct memory: anonymous mappings are charged to a title's small flexible budget. The 64 KiB below the stack stay
+// reserved, so an overflow faults instead of reaching other memory.
+constexpr std::size_t kStackGuard = 0x10000;
+
+void* MapStack(std::size_t bytes)
+{
+    void* base = nullptr;
+    if (ps5_vrange_reserve(kStackGuard + bytes, nullptr, 0, &base) != 0) {
+        return MAP_FAILED;
+    }
+    void* const stack = static_cast<char*>(base) + kStackGuard;
+    if (ps5_vrange_commit(stack, bytes, PS5_SHM_READ | PS5_SHM_WRITE) != 0) {
+        ps5_vrange_release(base, kStackGuard + bytes);
+        return MAP_FAILED;
+    }
+    return stack;
+}
+
+void UnmapStack(void* stack, std::size_t bytes)
+{
+    ps5_vrange_release(static_cast<char*>(stack) - kStackGuard, kStackGuard + bytes);
+}
+#else
+void* MapStack(std::size_t bytes)
+{
+    return mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+}
+
+void UnmapStack(void* stack, std::size_t bytes) { munmap(stack, bytes); }
+#endif
 
 void ContextEntry()
 {
@@ -391,7 +426,7 @@ Handle Create(std::size_t stackSize, Entry entry, void* argument)
     // block of this size can lie on memory that freed allocations touched (8 MiB a guest thread).
     const std::size_t pageSize = static_cast<std::size_t>(sysconf(_SC_PAGESIZE));
     context->stackBytes = (stackSize + pageSize - 1) / pageSize * pageSize;
-    context->stack = mmap(nullptr, context->stackBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    context->stack = MapStack(context->stackBytes);
     if (context->stack == MAP_FAILED) {
         delete context;
         return nullptr;
@@ -399,7 +434,7 @@ Handle Create(std::size_t stackSize, Entry entry, void* argument)
     context->native = co_derive(context->stack, static_cast<unsigned int>(stackSize), ContextEntry);
     context->ownsNative = context->native != nullptr;
     if (!context->native) {
-        munmap(context->stack, context->stackBytes);
+        UnmapStack(context->stack, context->stackBytes);
         delete context;
         return nullptr;
     }
@@ -420,7 +455,7 @@ void Destroy(Handle context)
 
     g_contexts.erase(nativeContext->native);
     if (nativeContext->ownsNative) {
-        munmap(nativeContext->stack, nativeContext->stackBytes);
+        UnmapStack(nativeContext->stack, nativeContext->stackBytes);
 #if MKW_TSAN_FIBERS
         __tsan_destroy_fiber(nativeContext->tsanFiber);
 #endif
