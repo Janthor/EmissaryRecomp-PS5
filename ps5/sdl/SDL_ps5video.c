@@ -150,7 +150,8 @@ static bool PS5_VideoInit(SDL_VideoDevice *_this)
 {
     SDL_DisplayMode mode;
     int w = 1920, h = 1080, hz = 60;
-    const char *size = SDL_getenv("SDL_PS5_DISPLAY");
+    /* Not SDL_getenv: its copy of the environment comes from dlsym("environ"), empty of env.txt's lines on the console */
+    const char *size = SDL_getenv_unsafe("SDL_PS5_DISPLAY");
 
     if (size && SDL_sscanf(size, "%dx%d@%d", &w, &h, &hz) < 2) {
         w = 1920;

@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #if defined(__PROSPERO__)
+#include <dlfcn.h>
 #include <ps5platform/videoout.h>
 #endif
 
@@ -147,6 +148,12 @@ int main(int argc, char** argv) {
     SDL_SetLogPriorities(SDL_LOG_PRIORITY_INFO);
 #if defined(__PROSPERO__)
     CHECK(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5"));
+#endif
+#if defined(__PROSPERO__)
+    // What SDL's copy of the environment is made from, and whether it has env.txt's line
+    const char* const copied = SDL_getenv("SDL_PS5_DISPLAY");
+    std::printf("gpu_triangle: dlsym(environ) %p, SDL_getenv(SDL_PS5_DISPLAY) %s\n", dlsym(RTLD_DEFAULT, "environ"),
+                copied ? copied : "(null)");
 #endif
     CHECK(SDL_Init(SDL_INIT_VIDEO));
     std::printf("gpu_triangle: SDL %d, video driver %s\n", SDL_GetVersion(), SDL_GetCurrentVideoDriver());
