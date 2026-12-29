@@ -9,8 +9,8 @@
  *   B  FreeBSD's USB nodes, without libSceUsbd: the endpoint nodes (/dev/usb/B.D.E), then the
  *      USB_FS_* ioctls in the order of FreeBSD's libusb20 (lib/libusb/libusb20_ugen20.c,
  *      Copyright (c) 2008 Hans Petter Selasky, BSD 2-clause).
- *   A  libSceUsbd: linked imports (NO_IMPORT leaves them out, for a console that will not start a
- *      title with them), and the loaded module's symbol table in memory, matched by NID.
+ *   A  libSceUsbd: linked imports, bound once its sysmodule is loaded. Its memory is not read: that
+ *      ends the title (SYSTEM_XO_VIOLATION).
  * Only 057e:0337 is claimed, written to or read from: of another device, the descriptor at most.
  *
  * libSceUsbd follows libusb 1.0 without the context argument. Signatures: OpenOrbis's
@@ -22,7 +22,7 @@
  */
 #include <stdint.h>
 
-/* Every libSceUsbd function the probe imports, weak: one that is not bound is null, not a crash */
+/* Every libSceUsbd function the probe imports */
 #define USBD(X)                                                                                     \
     X(int32_t, Init, (void))                                                                        \
     X(void, Exit, (void))                                                                           \
@@ -71,41 +71,15 @@ USBD(STUB)
 #include <dev/usb/usb_ioctl.h>
 #include <ps5platform/libc.h>
 
-#include "nids.h" /* the NIDs of USBD's names, in its order (usb_probe.sh) */
-
-#ifndef NO_IMPORT
 /* Strong: the console's loader left the same names null when they were weak */
 #define DECLARE(result, name, parameters) extern result sceUsbd##name parameters;
 USBD(DECLARE)
-#endif
 #define MEMBER(result, name, parameters) result(*name) parameters;
 static struct { USBD(MEMBER) } usbd;
 
-/* The console's, as OpenOrbis declares them (include/orbis/libkernel.h, _types/kernel.h) */
-struct module_info {
-    size_t size;
-    char name[256];
-    struct {
-        uint8_t *address;
-        uint32_t size;
-        int32_t protection;
-    } segments[4];
-    uint32_t segment_count;
-    uint8_t fingerprint[20];
-};
-struct region {
-    uint8_t *start, *end;
-    int64_t offset;
-    int32_t protection, memory_type;
-    uint8_t flags;
-    char name[32];
-};
 int sceSysmoduleLoadModule(uint16_t id);
 int sceKernelLoadStartModule(const char *path, size_t args, const void *argp, uint32_t flags,
                              const void *option, int *result);
-int sceKernelGetModuleList(int *handles, size_t max, size_t *count);
-int sceKernelGetModuleInfo(int handle, struct module_info *info);
-int sceKernelVirtualQuery(const void *address, int flags, struct region *info, size_t size);
 int sceKernelSendNotificationRequest(int device, void *request, size_t size, int blocking);
 
 #define SYSMODULE_USBD 0x00B7 /* OpenOrbis, include/orbis/_types/sysmodule.h */
@@ -186,19 +160,6 @@ static void run(const char *name, void (*part)(void))
         say("%s: signal %d in step %s", name, number, current_step);
     else
         part();
-}
-
-/* run(), for a part inside another: its faults end it, not the outer one */
-static void run_part(const char *name, void (*part)(int), int argument)
-{
-    static sigjmp_buf outer;
-    memcpy(outer, guard, sizeof guard);
-    const int number = sigsetjmp(guard, 1);
-    if (number)
-        say("%s: signal %d in step %s", name, number, current_step);
-    else
-        part(argument);
-    memcpy(guard, outer, sizeof guard);
 }
 
 static void *watchdog(void *seconds)
@@ -602,19 +563,25 @@ static void probe_nodes(void)
 
 /* ---------------------------------------------------------------- A: libSceUsbd */
 
-#define COUNT(result, name, parameters) +1
-enum { USBD_COUNT = 0 USBD(COUNT) };
-_Static_assert(sizeof usbd_nids / sizeof *usbd_nids == USBD_COUNT, "nids.h does not match USBD");
-
 static void **const usbd_slot[] = {
 #define SLOT(result, name, parameters) (void **)&usbd.name,
     USBD(SLOT)};
 static const char *const usbd_name[] = {
 #define NAME(result, name, parameters) #name,
     USBD(NAME)};
+enum { USBD_COUNT = sizeof usbd_name / sizeof *usbd_name };
 
-static int bound(const char *when)
+/* What the loader has put in the GOT by now */
+__attribute__((noinline)) static void take_imports(const char *when)
 {
+    /* volatile: the compiler takes a strong symbol's address for never null */
+#define TAKE(result, name, parameters)                                                              \
+    {                                                                                               \
+        void *volatile address = (void *)&sceUsbd##name;                                            \
+        if (address)                                                                                \
+            *(void **)&usbd.name = address;                                                         \
+    }
+    USBD(TAKE)
     int count = 0;
     char missing[400] = "";
     for (int i = 0; i < USBD_COUNT; ++i)
@@ -625,189 +592,6 @@ static int bound(const char *when)
             strlcat(missing, usbd_name[i], sizeof missing);
         }
     say("symbols %s: %d of %d%s%s", when, count, USBD_COUNT, count < USBD_COUNT ? ", missing:" : "", missing);
-    return count;
-}
-
-/* What the loader has put in the GOT by now */
-__attribute__((noinline)) static void take_imports(const char *when)
-{
-#ifndef NO_IMPORT
-    /* volatile: the compiler takes a strong symbol's address for never null */
-#define TAKE(result, name, parameters)                                                              \
-    {                                                                                               \
-        void *volatile address = (void *)&sceUsbd##name;                                            \
-        if (address)                                                                                \
-            *(void **)&usbd.name = address;                                                         \
-    }
-    USBD(TAKE)
-#endif
-    bound(when);
-}
-
-enum { PAGE = 0x4000, IMAGE_LIMIT = 8 << 20 };
-
-/* A page at a time: execute-only and unmapped pages fault, and stay zero in the copy */
-static int copy_readable(uint8_t *image, const uint8_t *base, size_t size)
-{
-    static sigjmp_buf outer;
-    volatile int copied = 0;
-    memcpy(outer, guard, sizeof guard);
-    for (volatile size_t at = 0; at < size; at += PAGE)
-        if (!sigsetjmp(guard, 1)) {
-            memcpy(image + at, base + at, PAGE);
-            ++copied;
-        }
-    memcpy(guard, outer, sizeof guard);
-    return copied;
-}
-
-struct symbol {
-    uint32_t name;
-    uint8_t info, other;
-    uint16_t section;
-    uint64_t value, size;
-};
-
-static size_t find_nid(const uint8_t *image, size_t size, const char *nid)
-{
-    for (size_t at = 0; at + 12 < size; ++at)
-        if (image[at] == (uint8_t)nid[0] && !memcmp(image + at, nid, 11) && (image[at + 11] == '#' || !image[at + 11]))
-            return at;
-    return 0;
-}
-
-static int exported_function(const struct symbol *symbol)
-{
-    const int binding = symbol->info >> 4;
-    return (symbol->info & 15) == 2 && (binding == 1 || binding == 2) && symbol->section && symbol->value;
-}
-
-/* The symbol table, wherever it is in the copy: an entry that names one NID's string gives the
- * string table's start, which must then make its neighbours name the others. */
-static void match_symbols(const uint8_t *image, size_t size, uint8_t *base)
-{
-    size_t text[USBD_COUNT];
-    int strings = 0, first = -1;
-    STEP("look for NID strings");
-    for (int i = 0; i < USBD_COUNT; ++i)
-        if ((text[i] = find_nid(image, size, usbd_nids[i]))) {
-            ++strings;
-            if (first < 0)
-                first = i;
-        }
-    say("NID strings in memory: %d of %d", strings, USBD_COUNT);
-    if (strings < 2)
-        return;
-
-    STEP("look for the symbol table");
-    size_t best_table = 0, best_at = 0;
-    int best = 1;
-    for (size_t at = 0; at + sizeof(struct symbol) <= size; at += 8) {
-        struct symbol candidate;
-        memcpy(&candidate, image + at, sizeof candidate);
-        if (!exported_function(&candidate) || candidate.name > text[first])
-            continue;
-        const size_t table = text[first] - candidate.name;
-        const size_t window = 512 * sizeof candidate;
-        int matches = 0;
-        for (size_t other = at >= window ? at - window : at % sizeof candidate;
-             other + sizeof candidate <= size && other < at + window; other += sizeof candidate) {
-            struct symbol symbol;
-            memcpy(&symbol, image + other, sizeof symbol);
-            if (!exported_function(&symbol))
-                continue;
-            for (int i = 0; i < USBD_COUNT; ++i)
-                matches += text[i] && text[i] == table + symbol.name;
-        }
-        if (matches > best) {
-            best = matches;
-            best_table = table;
-            best_at = at;
-        }
-    }
-    if (!best_table && best == 1) {
-        say("no symbol table found");
-        return;
-    }
-    say("symbol table near +0x%zx, strings at +0x%zx: %d names", best_at, best_table, best);
-    const size_t window = 512 * sizeof(struct symbol);
-    for (size_t at = best_at >= window ? best_at - window : best_at % sizeof(struct symbol);
-         at + sizeof(struct symbol) <= size && at < best_at + window; at += sizeof(struct symbol)) {
-        struct symbol symbol;
-        memcpy(&symbol, image + at, sizeof symbol);
-        for (int i = 0; exported_function(&symbol) && i < USBD_COUNT; ++i)
-            if (text[i] && text[i] == best_table + symbol.name && symbol.value < size && !*usbd_slot[i]) {
-                *usbd_slot[i] = base + symbol.value;
-                say("sceUsbd%s at +0x%llx", usbd_name[i], (unsigned long long)symbol.value);
-            }
-    }
-    bound("after the symbol table");
-}
-
-static void search_module(int handle)
-{
-    static int handles[512];
-    static struct module_info info;
-    size_t count = 0;
-    STEP("sceKernelGetModuleList");
-    result(current_step, sceKernelGetModuleList(handles, 512, &count));
-    say("%zu modules", count);
-    for (size_t i = 0; i < count && i < 512; ++i) {
-        memset(&info, 0, sizeof info);
-        info.size = sizeof info;
-        if (sceKernelGetModuleInfo(handles[i], &info) == 0 && strstr(info.name, "Usbd"))
-            handle = handles[i];
-    }
-    memset(&info, 0, sizeof info);
-    info.size = sizeof info;
-    STEP("sceKernelGetModuleInfo");
-    if (handle < 0 || result(current_step, sceKernelGetModuleInfo(handle, &info)) != 0)
-        return;
-    say("module %d is %.64s, %u segments", handle, info.name, info.segment_count);
-    uint8_t *base = NULL;
-    size_t end = 0;
-    for (unsigned i = 0; i < info.segment_count && i < 4; ++i) {
-        say("segment %u: %p size 0x%x protection %d", i, (void *)info.segments[i].address,
-            info.segments[i].size, info.segments[i].protection);
-        if (!base || info.segments[i].address < base)
-            base = info.segments[i].address;
-    }
-    if (!base)
-        return;
-    for (unsigned i = 0; i < info.segment_count && i < 4; ++i) {
-        const size_t top = (size_t)(info.segments[i].address - base) + info.segments[i].size;
-        if (top > end)
-            end = top;
-    }
-    /* The dynamic tables may sit in a mapping of their own after the segments: list what is there */
-    STEP("sceKernelVirtualQuery");
-    const uint8_t *at = base;
-    for (int i = 0; i < 12; ++i) {
-        struct region region;
-        memset(&region, 0, sizeof region);
-        const int code = sceKernelVirtualQuery(at, 1, &region, sizeof region);
-        if (code != 0) {
-            say("query %p -> 0x%08x", (const void *)at, (unsigned)code);
-            break;
-        }
-        if (region.start >= base + IMAGE_LIMIT || region.end <= at)
-            break;
-        say("region %p to %p protection %d %.32s", (void *)region.start, (void *)region.end, region.protection,
-            region.name);
-        if (region.start < base + end + 4 * PAGE && (size_t)(region.end - base) > end)
-            end = (size_t)(region.end - base);
-        at = region.end;
-    }
-    if (end > IMAGE_LIMIT)
-        end = IMAGE_LIMIT;
-    end = (end + PAGE - 1) & ~(size_t)(PAGE - 1);
-    uint8_t *image = calloc(1, end);
-    if (!image)
-        return;
-    STEP("copy the module");
-    say("%d of %zu pages readable from %p", copy_readable(image, base, end), end / PAGE, (void *)base);
-    match_symbols(image, end, base);
-    free(image);
 }
 
 static int usbd_read(void *context, unsigned char *packet)
@@ -881,10 +665,8 @@ static void probe_usbd(void)
     take_imports("after sysmodule");
     int status = 0;
     STEP("sceKernelLoadStartModule(libSceUsbd.sprx)");
-    const int module = result(current_step, sceKernelLoadStartModule("libSceUsbd.sprx", 0, NULL, 0, NULL, &status));
+    result(current_step, sceKernelLoadStartModule("libSceUsbd.sprx", 0, NULL, 0, NULL, &status));
     take_imports("after the load");
-    /* run even when the imports are bound: what it finds is worth knowing for the next firmware */
-    run_part("symbol table", search_module, module);
     if (!usbd.Init || !usbd.Close || !usbd.ClaimInterface || !usbd.InterruptTransfer
         || !(usbd.OpenDeviceWithVidPid || (usbd.Open && usbd.GetDeviceList && usbd.GetDeviceDescriptor))) {
         say("RESULT: libSceUsbd is not usable: the functions needed are not there");
@@ -945,13 +727,7 @@ static void probe_usbd(void)
 int main(void)
 {
     log_fd = open("/app0/userdata/usb_probe.log", O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    say("usb probe 2, task 4.12, %s; log %s",
-#ifdef NO_IMPORT
-        "without the libSceUsbd import",
-#else
-        "with the libSceUsbd import",
-#endif
-        log_fd >= 0 ? "open" : strerror(errno));
+    say("usb probe 3, task 4.12; log %s", log_fd >= 0 ? "open" : strerror(errno));
     main_thread = pthread_self();
     struct sigaction action;
     memset(&action, 0, sizeof action);

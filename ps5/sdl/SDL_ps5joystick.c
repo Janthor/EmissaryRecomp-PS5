@@ -1,6 +1,7 @@
 /*
  * SDL3's joystick driver for the PlayStation 5: a DualSense for each signed-in user, with a gamepad
- * mapping of the driver's own, reporting itself as a DualSense so that titles show its glyphs.
+ * mapping of the driver's own, reporting itself as a DualSense so that titles show its glyphs. After
+ * them, the controllers on Nintendo's GameCube adapter (SDL_ps5gamecube.inc).
  *
  * From PS5_Dusklight's ps5/sdl/SDL_ps5joystick.c, "Dusklight for the PlayStation 5 - SDL3's joystick
  * driver for the console" (Zlib), and "the pad" of its ps5/src/platform.c, "PS5 Vulkan Template - the
@@ -95,6 +96,8 @@ static int32_t ps5_initial_user;   // who started the title: player 0, and no on
 static bool ps5_service;
 static bool ps5_scripted;          // BRAWL_PAD_SCRIPT drives port 1: a real pad's input would mix into it
 static Uint64 ps5_next_scan;
+
+#include "SDL_ps5gamecube.inc"
 
 static bool PS5_OpenPad(int player, int32_t user, int attempts)
 {
@@ -222,6 +225,7 @@ static bool PS5_SetTriggers(PS5_Pad *pad, const Uint8 *effect)
 
 static void PS5_JoystickDetect(void)
 {
+    PS5_GcDetect();
     if (!ps5_service) {
         return;
     }
@@ -258,6 +262,9 @@ static bool PS5_JoystickInit(void)
         ps5_pads[player].id = 0;
     }
     ps5_scripted = getenv("BRAWL_PAD_SCRIPT") != NULL;
+    if (!ps5_scripted) {
+        PS5_GcInit();
+    }
     user_service = sceUserServiceInitialize(NULL); // an error too when already initialized
     pad_service = scePadInit();
     ps5_service = pad_service >= 0;
@@ -287,13 +294,24 @@ static PS5_Pad *PS5_PadOfDevice(int device_index)
     return NULL;
 }
 
-static int PS5_JoystickGetCount(void)
+static int PS5_PadCount(void)
 {
     int count = 0;
     for (int player = 0; player < PS5_PADS; player++) {
         count += ps5_pads[player].id != 0;
     }
     return count;
+}
+
+/* The DualSenses come first, then the adapter's controllers: the port of a device index, or -1 */
+static int PS5_GcPort(int device_index)
+{
+    return PS5_GcPortOfDevice(device_index - PS5_PadCount());
+}
+
+static int PS5_JoystickGetCount(void)
+{
+    return PS5_PadCount() + PS5_GcCount();
 }
 
 static bool PS5_JoystickIsDevicePresent(Uint16 vendor_id, Uint16 product_id, Uint16 version, const char *name)
@@ -303,7 +321,7 @@ static bool PS5_JoystickIsDevicePresent(Uint16 vendor_id, Uint16 product_id, Uin
 
 static const char *PS5_JoystickGetDeviceName(int device_index)
 {
-    return "DualSense Wireless Controller";
+    return PS5_GcPort(device_index) >= 0 ? PS5_GC_NAME : "DualSense Wireless Controller";
 }
 
 static const char *PS5_JoystickGetDevicePath(int device_index)
@@ -319,7 +337,12 @@ static int PS5_JoystickGetDeviceSteamVirtualGamepadSlot(int device_index)
 static int PS5_JoystickGetDevicePlayerIndex(int device_index)
 {
     const PS5_Pad *pad = PS5_PadOfDevice(device_index);
-    return pad ? (int)(pad - ps5_pads) : -1;
+    if (!pad) {
+        return PS5_GcPort(device_index);
+    }
+    /* a DualSense that comes back does not take the player of a GameCube controller: SDL gives it a free one */
+    const int player = (int)(pad - ps5_pads);
+    return PS5_GcHoldsPlayer(player) ? -1 : player;
 }
 
 static void PS5_JoystickSetDevicePlayerIndex(int device_index, int player_index)
@@ -328,6 +351,9 @@ static void PS5_JoystickSetDevicePlayerIndex(int device_index, int player_index)
 
 static SDL_GUID PS5_JoystickGetDeviceGUID(int device_index)
 {
+    if (PS5_GcPort(device_index) >= 0) {
+        return PS5_GcGUID();
+    }
     /* Sony's DualSense, with a driver signature no mapping database entry has: the mapping is this driver's */
     return SDL_CreateJoystickGUID(SDL_HARDWARE_BUS_BLUETOOTH, 0x054c, 0x0ce6, 0, NULL,
                                   PS5_JoystickGetDeviceName(device_index), 'p', 0);
@@ -336,12 +362,18 @@ static SDL_GUID PS5_JoystickGetDeviceGUID(int device_index)
 static SDL_JoystickID PS5_JoystickGetDeviceInstanceID(int device_index)
 {
     const PS5_Pad *pad = PS5_PadOfDevice(device_index);
-    return pad ? pad->id : 0;
+    const int port = PS5_GcPort(device_index);
+    return pad ? pad->id : port >= 0 ? ps5_gc.id[port] : 0;
 }
 
 static bool PS5_JoystickOpen(SDL_Joystick *joystick, int device_index)
 {
     PS5_Pad *pad = PS5_PadOfDevice(device_index);
+    const int port = PS5_GcPort(device_index);
+    if (port >= 0) {
+        PS5_GcOpenJoystick(joystick, port);
+        return true;
+    }
     if (!pad) {
         return SDL_SetError("no such controller");
     }
@@ -356,6 +388,10 @@ static bool PS5_JoystickOpen(SDL_Joystick *joystick, int device_index)
 
 static bool PS5_JoystickRumble(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble)
 {
+    const int port = PS5_GcPortOfJoystick(joystick);
+    if (port >= 0) {
+        return PS5_GcRumble(joystick, port, low_frequency_rumble, high_frequency_rumble);
+    }
     const PS5_Pad *pad = (const PS5_Pad *)joystick->hwdata;
     const Uint8 motors[2] = { (Uint8)(low_frequency_rumble >> 8), (Uint8)(high_frequency_rumble >> 8) }; // large, small
     const int result = pad->handle < 0 ? -1 : scePadSetVibration(pad->handle, motors);
@@ -374,6 +410,9 @@ static bool PS5_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, U
 
 static bool PS5_JoystickSendEffect(SDL_Joystick *joystick, const void *data, int size)
 {
+    if (PS5_GcPortOfJoystick(joystick) >= 0) {
+        return SDL_Unsupported(); // no trigger motors on a GameCube controller
+    }
     if (size != PS5_EFFECT_SIZE) {
         return SDL_SetError("a trigger effect is %d bytes here", PS5_EFFECT_SIZE);
     }
@@ -396,7 +435,12 @@ static void PS5_JoystickUpdate(SDL_Joystick *joystick)
     const Uint64 timestamp = SDL_GetTicksNS();
     PS5_Pad *pad = (PS5_Pad *)joystick->hwdata;
     PS5_Sample sample;
+    const int port = PS5_GcPortOfJoystick(joystick);
 
+    if (port >= 0) {
+        PS5_GcUpdate(joystick, port);
+        return;
+    }
     if (!PS5_Read(pad, &sample)) {
         return;
     }
@@ -426,7 +470,12 @@ static void PS5_JoystickUpdate(SDL_Joystick *joystick)
 static void PS5_JoystickClose(SDL_Joystick *joystick)
 {
     PS5_Pad *pad = (PS5_Pad *)joystick->hwdata;
+    const int port = PS5_GcPortOfJoystick(joystick);
 
+    if (port >= 0) {
+        PS5_GcCloseJoystick(joystick, port);
+        return;
+    }
     PS5_JoystickRumble(joystick, 0, 0);
     /* Not for a controller that has gone: its player may already be another joystick's */
     if (pad->id == joystick->instance_id) {
@@ -436,6 +485,7 @@ static void PS5_JoystickClose(SDL_Joystick *joystick)
 
 static void PS5_JoystickQuit(void)
 {
+    PS5_GcQuit();
     for (int player = 0; player < PS5_PADS; player++) {
         ps5_pads[player].id = 0; // SDL has closed its joysticks
         PS5_ClosePad(player);
@@ -445,6 +495,9 @@ static void PS5_JoystickQuit(void)
 
 static bool PS5_JoystickGetGamepadMapping(int device_index, SDL_GamepadMapping *out)
 {
+    if (PS5_GcPort(device_index) >= 0) {
+        return false; // SDL's own (PS5_GcGUID)
+    }
     *out = (SDL_GamepadMapping){
         .a = { EMappingKind_Button, 0 },
         .b = { EMappingKind_Button, 1 },
