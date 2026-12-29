@@ -53,7 +53,8 @@ ninja -C "$build" -j "${JOBS:-5}" -k 0 mkw_platform "$@"
 
 runtime=$root/wiicompiled/runtime
 "$sdk/bin/prospero-clang++" -std=c++20 -O2 -g1 -Wall -march=x86-64-v3 -mno-vzeroupper -fno-omit-frame-pointer \
-    -fexperimental-library -DMKW_PLATFORM_PS5=1 -I "$root/ps5/include" -I "$runtime/include" \
+    -fexperimental-library -fno-emulated-tls -ftls-model=local-exec -DMKW_PLATFORM_PS5=1 \
+    -I "$root/ps5/include" -I "$runtime/include" \
     -isystem "$runtime/third_party/toml11" -c "$root/ps5/src/proof.cpp" -o "$build/proof.o"
 PS5_RADV=0 PS5_VULKAN_DIR=$vulkan PS5_PAYLOAD_SDK=$sdk bash "$root/ps5/tools/link-title.sh" \
     "$build/emissary.title" "$root/ps5/sce_sys" "$console" "$build/proof.o" "$build/libmkw_platform.a"

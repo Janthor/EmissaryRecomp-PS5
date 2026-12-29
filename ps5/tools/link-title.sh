@@ -12,7 +12,6 @@
 #   PS5_CLANG        its --print-resource-dir names the compiler-rt to link (default setup.sh's)
 #   PS5_RADV=0       leave the Vulkan driver out, for a title that draws nothing
 #   PS5_EXTRA_STUBS  a stub .so for a module the SDK has none for, also given among the arguments
-#   PS5_LINKER_SCRIPT  a layout in place of PS5_Vulkan's (tests/tls_probe.ld)
 #
 # From PS5_WindWakerHD's ps5/tools/link-title.sh, changed for this port.
 # Copyright (C) 2026 Mihawk
@@ -44,7 +43,8 @@ done
 
 link=$out/link
 mkdir -p "$link/stubs"
-cc() { PS5_PAYLOAD_SDK="$sdk" sh "$vulkan/tooling/prospero-clang18" "$@"; }
+# Native TLS, as the CMake build's (cmake/ps5-title.cmake)
+cc() { PS5_PAYLOAD_SDK="$sdk" sh "$vulkan/tooling/prospero-clang18" -fno-emulated-tls -ftls-model=local-exec "$@"; }
 
 if [[ ${PS5_RADV:-1} == 0 ]]; then
     archive=$link/no-radv.a
@@ -81,7 +81,7 @@ done
 # shellcheck source=/dev/null
 source "$vulkan/tools/radv-link.sh"
 radv_link_recipe "$vulkan" "$sdk" "$archive"
-[[ -z ${PS5_LINKER_SCRIPT:-} ]] || radv_linker_script=(-T "$PS5_LINKER_SCRIPT")
+radv_linker_script=(-T "$tools/title.ld") # PS5_Vulkan's layout with a PT_TLS
 # src/affinity.c stands in front of the platform's pthread_create wrap, which a copy of the archive renames
 platform=$link/libps5platform.a
 "$sdk/bin/llvm-objcopy" --redefine-sym __wrap_pthread_create=ps5_platform_pthread_create \
@@ -128,6 +128,7 @@ bash "$tools/check-elf.sh" "$elf"
 "$tool" link --in "$elf" --out "$link/eboot.elf" --stub-dir "$sdk/target/lib" \
     --stub "${stubs[0]}" --stub "${stubs[1]}" --module-sdk 0x02000009 --companion-sdk 0x08050001 \
     --file-name eboot.elf ${PS5_EXTRA_STUBS:+--stub "$PS5_EXTRA_STUBS"}
+python3 -I "$tools/check-tls.py" "$elf" "$link/eboot.elf"
 title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' "$sce_sys/param.json")
 app=$out/$title_id
 mkdir -p "$app/sce_sys" "$app/sce_module"

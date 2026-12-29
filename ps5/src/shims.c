@@ -11,6 +11,7 @@
  */
 #include <errno.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -151,6 +152,21 @@ __wrap_sysconf(int name)
    const long cpus = ps5_sysconf(name);
    asking = 0;
    return cpus;
+}
+
+/* Every title has an initialised thread_local, native (link-title.sh compiles this file so): PS5_Vulkan's converter
+ * writes a broken PT_TLS for a title with .tbss alone, and tools/check-tls.py looks for this number where eboot.elf has
+ * the initial values. The pointer is a relocation inside them, as Aurora's __gx is: console.c asks at main. */
+static const char tls_target;
+__thread struct {
+   uint64_t magic;
+   const void *pointer;
+} ps5_tls_anchor = {0x505335544c530001ull, &tls_target};
+
+int
+ps5_tls_right(void)
+{
+   return ps5_tls_anchor.magic == 0x505335544c530001ull && ps5_tls_anchor.pointer == &tls_target;
 }
 
 /* lstat does not work for a title (anything but a missing file's ENOENT made

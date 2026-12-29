@@ -14,6 +14,10 @@ endforeach()
 add_compile_options(-g1 -ffunction-sections -fdata-sections -fno-omit-frame-pointer)
 # The SDK's libc++ is LLVM 18's, where std::jthread is still experimental
 add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fexperimental-library>)
+# Native TLS: thread_local is a load from %fs, not a call. After the SDK's -femulated-tls, which these take back.
+# What is built elsewhere (RADV, libc++abi, libps5platform) stays emulated: tools/check-tls.py refuses a title where a
+# variable is in both.
+add_compile_options(-fno-emulated-tls -ftls-model=local-exec)
 # Headers that stand in front of the SDK's
 include_directories(BEFORE "${PS5_PORT_DIR}/ps5/include")
 # An init array, in the order the source has: tools/cc-init-array.sh has the reason
