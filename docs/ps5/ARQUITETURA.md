@@ -148,6 +148,6 @@ O binário contém código do jogo e nunca é distribuído.
 | 3 | A janela lean com espelhos monta em memória direta? | Respondida: sim (2.2) | 2 |
 | 4 | O SDL_GPU aceita este RADV e cria a swapchain? | Respondida: sim (2.1) | 3 |
 | 5 | O Zen 2 sustenta 60 fps com 4 personagens? | Medida | 4 |
-| 6 | E com mods, sem JIT? | Medida | 5 |
+| 6 | E com mods, sem JIT? | Respondida para o P+ com 2 lutadores: sim, só com o interpretador (`planos/1.5-pplus.md`) | 5 |
 | 7 | E reexecutando frames no rollback? | Medida | 6 |
 | 8 | Como tratar suspender, retomar e botão PS? | Teste | 7 |

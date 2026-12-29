@@ -88,7 +88,7 @@ Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, 
 
 Saída: partida de P+ a 60 fps, sem divergência de checksum contra o replay.
 
-- [~] 5.1 SD virtual em `/app0/userdata`
+- [x] 5.1 SD virtual em `/app0/userdata`: o P+ abre e luta a 59,9 fps com 2 lutadores, só com o interpretador
 - [ ] 5.2 P+ 3.2.1 com code variants (suspensa: só se o interpretador não bastar para o rollback, 6.4)
 - [ ] 5.3 Medida e checksum contra o PC
 
