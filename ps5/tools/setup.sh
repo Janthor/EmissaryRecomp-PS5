@@ -27,7 +27,8 @@ zlib_hash=bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16
 rt_file=compiler-rt-23.1.7-2-x86_64.pkg.tar.zst
 rt_url=https://archive.archlinux.org/packages/c/compiler-rt/$rt_file
 rt_hash=cae5d31e4379fa8b78c9f23e9c546577dd093d1863564257744772693ac03f16
-rt_member=usr/lib/clang/23/lib/linux/libclang_rt.builtins-x86_64.a
+rt_member=usr/lib/clang/23/lib/x86_64-pc-linux-gnu/libclang_rt.builtins.a
+rt_member_hash=913a97621a6d697b30094eb51d6c7ef4dbe99a2b68d4cfd873a797460e8f4b9e
 
 say() { printf '==> %s\n' "$*"; }
 fail() { echo "setup.sh: $*" >&2; exit 2; }
@@ -78,9 +79,11 @@ grep -qxF "sdk_revision=$sdk_revision" "$vulkan/tools/setup-native-dependencies.
 say "compiler-rt without AVX-512"
 toolchain=$dir/toolchain
 fetch $rt_url $rt_hash "$toolchain/dl/$rt_file"
-mkdir -p "$toolchain/resource/lib/linux"
-tar --zstd -xOf "$toolchain/dl/$rt_file" $rt_member > "$toolchain/resource/lib/linux/${rt_member##*/}"
 # PS5_Vulkan's link finds the builtins through --print-resource-dir, and only them
+builtins=$toolchain/resource/lib/linux/libclang_rt.builtins-x86_64.a
+mkdir -p "$(dirname "$builtins")"
+tar --zstd -xOf "$toolchain/dl/$rt_file" $rt_member > "$builtins"
+sha256sum --check --status <<< "$rt_member_hash  $builtins" || fail "$rt_file does not have the pinned builtins"
 cat > "$toolchain/ps5-clang" <<'WRAPPER'
 #!/bin/sh
 # Written by ps5/tools/setup.sh: the system's clang, with the baseline x86-64 builtins for links.
