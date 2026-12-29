@@ -43,6 +43,10 @@ add_library(ZLIB::ZLIB ALIAS ps5_zlib)
 file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/ZLIBConfig.cmake"
     "set(ZLIB_FOUND TRUE)\nset(ZLIB_INCLUDE_DIR \"${zlib_include}\")\nset(ZLIB_INCLUDE_DIRS \"${zlib_include}\")\n")
 
+# One link at a time: PS5_Vulkan's radv-link.sh writes a scratch file under a fixed name in its own folder
+set_property(GLOBAL PROPERTY JOB_POOLS ps5_link=1)
+set(CMAKE_JOB_POOL_LINK ps5_link)
+
 # Every executable is a title: PS5_Vulkan's link, then OUT/<target>.title/<TITLE_ID>/ to upload.
 # All use the test title's id: tools/link-title.sh packages them, and one is uploaded at a time.
 set(CMAKE_CXX_LINK_EXECUTABLE
