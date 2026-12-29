@@ -54,6 +54,8 @@ if $host; then
     "$cc" "${flags[@]}" -I "$root/ps5/include" -I "$root/../ref/PS5_PayloadSDK/platform/include" \
         "$tests/present_test.c" -pthread -o "$out/present_test"
     "$out/present_test"
+    "$cc" "${flags[@]}" "$tests/gc_adapter_test.c" -o "$out/gc_adapter_test"
+    "$out/gc_adapter_test"
     "$cxx" "$out"/obj/{main,libco,host_context,host_context_tests,fiber_stress_tests,lean_window_tests}.o -o "$out/tests"
     exec "$out/tests"
 fi
