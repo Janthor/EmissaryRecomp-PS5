@@ -136,3 +136,23 @@ O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identida
 2. Registre com `games_register` na primeira vez. O FTP não é necessário.
 3. Capture o klog na porta 3232 **antes** de lançar.
 4. Lance com `games_launch`. Um erro no retorno não prova que o título não subiu: uma vez veio `launch_sony_error_0x80940033` e o título rodou. Decida pelo klog.
+
+### Ler o klog
+
+- As linhas do título começam com `[emissary] `. A última é `main returned <status>`.
+- `printf` do console não passa pelo `stdout` do SDK: trocar o `stdout` não o leva ao klog. O `link-title.sh` desvia as funções de escrita para o `ps5/src/console.c`, que escreve no klog na hora. Ficam de fora `fputws`, `fwprintf` e `write` direto nos descritores 1 e 2.
+- São normais no fechamento: `Kill for LoadExec`, `Exit spawn failed : 0x80aa001a ELF path=exit` e `CRASH KILL_END`. Sozinhos, não indicam crash.
+
+### Ver a tela no PC
+
+O console transmite pelo ProsperoSunshine 1.0.0-rc.5 (`PPSA47989`, GPL-3.0) e o PC recebe pelo Moonlight 6.2.0. Os dois estão instalados e pareados desde 2026-12-28, a pedido da pessoa responsável. O Remote Play oficial recusa a sessão neste console (`80108b12`).
+
+```sh
+# o espaço antes de PS5 faz parte do nome
+~/.local/bin/Moonlight-6.2.0-x86_64.AppImage stream 192.168.3.110 " PS5 Screen" --1080 --fps 60 --display-mode windowed
+```
+
+- Depois de reiniciar o console, envie `~/.local/share/prosperosunshine/prospero_sunshine.elf` ao carregador de ELF (`payloads_send`, porta 9021). Não está no autoload.
+- Ao abrir e ao fechar um título, a imagem para por cerca de 2 s. Um título que fecha em poucos segundos não aparece.
+- Os testes deram os mesmos tempos com e sem o Moonlight aberto. O custo para a GPU e a memória não foi medido: nas medidas de desempenho, desligue o servidor.
+- Capture só a janela do Moonlight, nunca a tela inteira nem a janela ativa, que podem mostrar conteúdo particular da pessoa.
