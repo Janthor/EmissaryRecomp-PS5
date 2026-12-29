@@ -13,7 +13,7 @@ Medido em 2026-12-28 na máquina de desenvolvimento: CachyOS, 12 threads, 15 GB 
 | Traduzir o Brawl e ligar o jogo no PC | Traduz, compila, liga e joga (seção 4) |
 | Tempo e RAM do build completo do jogo | Medido (seção 4) |
 | SDK do PS5 + RADV + título | Compila e roda no FW 14.42 (`gpu-gate.md`) |
-| Runtime do EmissaryRecomp para PS5 | Compila com Aurora e SDL3, sem o jogo (seção 5). Fibras e memória rodam no console; o resto não foi testado lá |
+| Runtime do EmissaryRecomp para PS5 | Compila com Aurora e SDL3, sem o jogo (seção 5). Fibras, memória, arquivos e SDL_GPU rodam no console; o resto não foi testado lá |
 
 ## 2. Medidas
 
@@ -125,6 +125,8 @@ ps5/tools/build.sh            # sai em build/ps5; JOBS=n para limitar (padrão 5
 
 Cada teste vira um título em `build/ps5/<teste>.title/PPSA99413`, já aprovado pelo `check-elf.sh`. A pasta completa ocupa 6,8 GB.
 
+- `build/ps5/emissary.title/PPSA99412` é a cola do título sem o jogo: mostra as pastas, a memória e as operações de arquivo.
+- O triângulo por SDL_GPU é à parte: `ps5/tests/gpu_triangle.sh` monta o título em `build/gpu_triangle`; com `--host`, roda no PC.
 - Todos usam o mesmo ID, então vai um por vez ao console.
 - Os links são feitos um por vez, porque o `radv-link.sh` grava um temporário de nome fixo em `ref/PS5_Vulkan/build`. Não ligue títulos em duas worktrees ao mesmo tempo.
 - O Clang para PS5 escreve os construtores em `.ctors`, na ordem inversa da que o CRT percorre. O `ps5/tools/cc-init-array.sh` corrige isso em toda compilação.
@@ -179,6 +181,7 @@ O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identida
 
 - As linhas do título começam com `[emissary] `. A última é `main returned <status>`.
 - `printf` do console não passa pelo `stdout` do SDK: trocar o `stdout` não o leva ao klog. O `link-title.sh` desvia as funções de escrita para o `ps5/src/console.c`, que escreve no klog na hora. Ficam de fora `fputws`, `fwprintf` e `write` direto nos descritores 1 e 2.
+- As mesmas linhas ficam em `/app0/userdata/logs/emissary.log`; as da execução anterior, em `emissary.previous.log`.
 - São normais no fechamento: `Kill for LoadExec`, `Exit spawn failed : 0x80aa001a ELF path=exit` e `CRASH KILL_END`. Sozinhos, não indicam crash.
 
 ### Ver a tela no PC
@@ -187,7 +190,7 @@ O console transmite pelo ProsperoSunshine 1.0.0-rc.5 (`PPSA47989`, GPL-3.0) e o 
 
 ```sh
 # o espaço antes de PS5 faz parte do nome
-~/.local/bin/Moonlight-6.2.0-x86_64.AppImage stream 192.168.3.110 " PS5 Screen" --1080 --fps 60 --display-mode windowed
+~/.local/bin/Moonlight-6.2.0-x86_64.AppImage stream 192.168.3.110 " PS5 Screen" --1080 --fps 60 --display-mode windowed --no-performance-overlay --no-quit-after
 ```
 
 - Depois de reiniciar o console, envie `~/.local/share/prosperosunshine/prospero_sunshine.elf` ao carregador de ELF (`payloads_send`, porta 9021). Não está no autoload.

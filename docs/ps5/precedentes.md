@@ -160,7 +160,7 @@ O Dusklight declara que ninguém confirmou como o som soa (`D/README.md`, Status
 | Problema | mkwii-ps5 | PS5_Dusklight | Usar no nosso | Licença/obs. |
 |---|---|---|---|---|
 | Onde escrever | `/app0/UserData` via `portable.txt` e `Config.toml` (`M/ps5/Package-Game.ps1:41-46`) | `/app0/userdata` (`D/ps5/src/startup.c:23-24`) | `/app0/userdata` | `V/docs/PLATFORM_NOTES.md:26` diz que `/app0` é só leitura; os dois ports escrevem nele, e no 14.42 a escrita funcionou (`gpu-gate.md`) |
-| `lstat`, `realpath`, `getcwd` | Substitutos; só caminho absoluto (`M/ps5/runtime/filesystem_ps5.cpp:53-99`) | `lstat` vira `stat` (`D/ps5/src/shims.c:125`); resto na plataforma | Plataforma do Mihawk mais shim de `lstat` | |
+| `lstat`, `realpath`, `getcwd` | Substitutos; só caminho absoluto (`M/ps5/runtime/filesystem_ps5.cpp:53-99`) | `lstat` vira `stat` (`D/ps5/src/shims.c:125`); resto na plataforma, mas só se o link o pedir | Shims de `lstat` e `getcwd` em `ps5/src/shims.c` | O `getcwd` da libc derruba o título com SIGSEGV: chama `__getcwd`, que só a `libkernel_sys` exporta. Visto no 14.42 em 2026-12-28 |
 | `::link` ausente | `rename` com lock de diretório (`wiicompiled-ps5-nand-publication.patch`) | Plataforma liga `link` a `ps5_link` se existir (`V/tools/radv-link.sh`, fim) | Aplicar o trecho do mkwii em `E/runtime/include/nand_settings.h` (ele aplica) | GPL-3.0 |
 | FTP não escreve na pasta | | `chmod 0777` (`D/ps5/patches/dusklight.patch`, `texture_replacements.cpp`) | Fazer o mesmo para mods | |
 | Espaço livre | `statvfs` retorna erro (`filesystem_ps5.cpp:99`) | `ps5_statvfs` | Plataforma | |

@@ -20,7 +20,7 @@ Executado em 2026-12-28 num PS5 com firmware 14.42, kstuff e ShadowMountPlus ati
 | Cache de shaders | Gravado em `/app0/radv-shader-cache` |
 | `sceKernelMprotect` com acesso da GPU | Aceito |
 
-**A falha:** `display: its modes`. O teste pede os modos do display com espaço para 2, e a chamada não devolve `VK_SUCCESS`. A causa provável é `VK_INCOMPLETE`, por este console oferecer mais de 2 modos; não foi provada. Não impede a apresentação. O nosso driver de vídeo deve perguntar a quantidade antes de ler a lista.
+**A falha:** `display: its modes`. O teste pede os modos do display com espaço para 2, e a chamada não devolve `VK_SUCCESS`. A causa, lida no código do RADV: ele oferece um modo por tamanho (3840×2160, 2560×1440 e 1920×1080), e o dobro quando o título declara taxa alta. São mais de 2. Não impede a apresentação. O nosso driver de vídeo pergunta a quantidade antes de ler a lista.
 
 O processo termina com SIGSYS no `exit()`, que o PS5_Vulkan documenta como conhecido.
 
@@ -45,7 +45,7 @@ Sem registro de crash. A captura é de 1920×1080; a imagem acima foi reduzida.
 
 ## 4. O que não prova
 
-- **SDL_GPU sobre este RADV.** É o próximo risco gráfico: o SDL recusa driver sem versão de conformidade, e o patch que aceita só vale para o Switch (`aurora-main/cmake/AuroraSDL3Patches.cmake:210-222`).
+- SDL_GPU sobre este RADV. Provado depois, no mesmo dia (`planos/3.1-video-sdl.md`).
 - Memória do guest, fibras, áudio, controle e rede.
 - Estabilidade longa: o teste maior durou 16 segundos.
 - Desempenho com a carga do Brawl.
