@@ -3,6 +3,10 @@
 // Meanwhile it plays a tone and logs the gamepads, their buttons (each with a short rumble) and how
 // far the left stick went: the port's sound and pad drivers. Neither changes the result.
 //
+// With GPU_TRIANGLE_TRIGGERS set (on the console, a line GPU_TRIANGLE_TRIGGERS=1 in /app0/env.txt),
+// there is no tone, it lasts 90 s or until Options, and it is for choosing the trigger effect: Cross
+// takes the next one, the pad says which with as many short rumbles, and L2 and R2 are logged.
+//
 //   gpu_triangle [SECONDS]
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -49,6 +53,18 @@ SDL_GPUShader* shader(SDL_GPUDevice* device, const Uint32* code, size_t size, SD
 }
 
 // The points are inside the triangle next to each corner, and outside it
+// The driver's format (ps5/sdl/SDL_ps5joystick.c): {mode, a, b, c}
+struct Effect {
+    const char* name;
+    Uint8 bytes[4];
+};
+const Effect kEffects[] = {
+    {"Weapon 7-8 strength 4", {2, 7, 8, 4}}, {"Weapon 7-8 strength 6", {2, 7, 8, 6}},
+    {"Weapon 7-8 strength 8", {2, 7, 8, 8}}, {"Weapon 6-8 strength 8", {2, 6, 8, 8}},
+    {"Feedback at 8 strength 8", {1, 8, 8, 0}}, {"off", {0, 0, 0, 0}},
+};
+constexpr int kClick = 31150;  // above it the runtime counts L or R (aurora's pad.cpp)
+
 bool pixel_is(SDL_Surface* frame, int x, int y, int red, int green, int blue) {
     Uint8 r, g, b;
     CHECK(SDL_ReadSurfacePixel(frame, x, y, &r, &g, &b, nullptr));
@@ -66,7 +82,8 @@ bool pixel_is(SDL_Surface* frame, int x, int y, int red, int green, int blue) {
 int main(int argc, char** argv) {
     // Anything but a positive number, as a launcher's own arguments would be, keeps the default
     const int asked = argc > 1 ? std::atoi(argv[1]) : 0;
-    const int seconds = asked > 0 ? asked : 15;
+    const bool triggers = std::getenv("GPU_TRIANGLE_TRIGGERS") != nullptr;
+    const int seconds = asked > 0 ? asked : triggers ? 90 : 15;
     SDL_SetLogPriorities(SDL_LOG_PRIORITY_INFO);
 #if defined(__PROSPERO__)
     CHECK(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5"));
@@ -120,14 +137,30 @@ int main(int argc, char** argv) {
 
     SDL_AudioStream* tone = nullptr;
     const SDL_AudioSpec tone_spec{SDL_AUDIO_S16, 2, 32000};  // the game's rate, resampled to the device's
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+    if (!triggers && SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         tone = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &tone_spec, nullptr, nullptr);
     }
     if (tone && SDL_ResumeAudioStreamDevice(tone)) {
         std::printf("gpu_triangle: audio driver %s\n", SDL_GetCurrentAudioDriver());
-    } else {
+    } else if (!triggers) {
         std::printf("gpu_triangle: no sound: %s\n", SDL_GetError());
     }
+    int effect = 0, buzzes = 0;
+    Uint64 next_buzz = 0;
+    SDL_JoystickID buzzed = 0;
+    int trigger_value[2] = {0, 0};
+    // Gives a pad the effect in use and starts its count of rumbles
+    const auto choose = [&](SDL_JoystickID which) {
+        std::printf("gpu_triangle: effect %d: %s\n", effect + 1, kEffects[effect].name);
+#if defined(__PROSPERO__)  // another driver would take the bytes for its own format
+        if (!SDL_SendGamepadEffect(SDL_GetGamepadFromID(which), kEffects[effect].bytes, 4)) {
+            std::printf("gpu_triangle: effect refused: %s\n", SDL_GetError());
+        }
+#endif
+        buzzed = which;
+        buzzes = effect + 1;
+        next_buzz = SDL_GetTicksNS();
+    };
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) std::printf("gpu_triangle: no gamepads: %s\n", SDL_GetError());
     Uint32 phase = 0;
     int stick_min = 0, stick_max = 0;
@@ -144,16 +177,42 @@ int main(int argc, char** argv) {
                 SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which);
                 std::printf("gpu_triangle: gamepad %u added: %s, player %d\n", event.gdevice.which,
                             SDL_GetGamepadName(pad), SDL_GetGamepadPlayerIndex(pad) + 1);
+                if (triggers) choose(event.gdevice.which);
             } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
                 std::printf("gpu_triangle: gamepad %u removed\n", event.gdevice.which);
             } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                 std::printf("gpu_triangle: gamepad %u button %s\n", event.gbutton.which,
                             SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(event.gbutton.button)));
-                SDL_RumbleGamepad(SDL_GetGamepadFromID(event.gbutton.which), 0x8000, 0x8000, 200);
+                if (!triggers) {
+                    SDL_RumbleGamepad(SDL_GetGamepadFromID(event.gbutton.which), 0x8000, 0x8000, 200);
+                } else if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) {
+                    effect = (effect + 1) % static_cast<int>(SDL_arraysize(kEffects));
+                    choose(event.gbutton.which);
+                } else if (event.gbutton.button == SDL_GAMEPAD_BUTTON_START) {
+                    quit = true;
+                }
+            } else if (triggers && event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+                       (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ||
+                        event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
+                const int side = event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+                const int value = event.gaxis.value, last = trigger_value[side];
+                // Every 2% of the travel, and each crossing of the click
+                if (SDL_abs(value - last) >= 655 || (value > kClick) != (last > kClick) || (!value && last)) {
+                    trigger_value[side] = value;
+                    std::printf("gpu_triangle: %llu ms: effect %d: %s %d (%d%%)%s\n",
+                                static_cast<unsigned long long>(SDL_GetTicks()), effect + 1, side ? "R2" : "L2", value,
+                                value * 100 / 32767, value > kClick ? " click" : "");
+                }
             } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) {
                 stick_min = SDL_min(stick_min, event.gaxis.value);
                 stick_max = SDL_max(stick_max, event.gaxis.value);
             }
+        }
+        // One short rumble for each step of the effect's number
+        if (buzzes && SDL_GetTicksNS() >= next_buzz) {
+            SDL_RumbleGamepad(SDL_GetGamepadFromID(buzzed), 0xc000, 0xc000, 120);
+            next_buzz = SDL_GetTicksNS() + 350 * SDL_NS_PER_MS;
+            --buzzes;
         }
         // A 400 Hz square wave, 100 ms of it kept ahead
         if (tone && SDL_GetAudioStreamQueued(tone) < 3200 * 4) {

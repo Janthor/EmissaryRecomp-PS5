@@ -6,7 +6,8 @@
  * driver for the console" (Zlib), and "the pad" of its ps5/src/platform.c, "PS5 Vulkan Template - the
  * console", Copyright (C) 2026 Mihawk (MIT, http://opensource.org/licenses/MIT), changed for this
  * port: no dead zone, the state read where SDL asks for it, rest while the shell has the pad, the
- * first player kept for who started the title, no joystick during a scripted run.
+ * first player kept for who started the title, no joystick during a scripted run, and the adaptive
+ * triggers clicking near the end of their travel, as a GameCube controller's L and R do.
  *
  * SPDX-License-Identifier: Zlib AND MIT
  */
@@ -28,6 +29,7 @@ int scePadReadState(int32_t handle, void *sample);
 int scePadClose(int32_t handle);
 int scePadSetVibrationMode(int32_t handle, int32_t mode);
 int scePadSetVibration(int32_t handle, const void *motors);
+int scePadSetTriggerEffect(int32_t handle, const void *param);
 
 #define PS5_PADS                 4
 #define PS5_INTERCEPTED          0x80000000u // the shell has the pad (home screen, a dialog): not input
@@ -45,10 +47,39 @@ typedef struct
 SDL_COMPILE_TIME_ASSERT(ps5_sample_size, sizeof(PS5_Sample) == 120);
 SDL_COMPILE_TIME_ASSERT(ps5_sample_connected, offsetof(PS5_Sample, connected) == 0x4c);
 
+/* What scePadSetTriggerEffect takes: the layout public projects describe, not from a Sony header */
 typedef struct
 {
-    int32_t user, handle;  // -1: a free player
-    SDL_JoystickID id;     // 0: SDL has no joystick for it
+    Uint32 mode;
+    Uint8 reserved[4];
+    Uint8 data[48];
+} PS5_TriggerSide;
+
+typedef struct
+{
+    Uint8 mask; // 1: L2, 2: R2
+    Uint8 reserved[7];
+    PS5_TriggerSide side[2]; // L2, R2
+} PS5_TriggerParam;
+SDL_COMPILE_TIME_ASSERT(ps5_trigger_side, sizeof(PS5_TriggerSide) == 56 && offsetof(PS5_TriggerSide, data) == 8);
+SDL_COMPILE_TIME_ASSERT(ps5_trigger_param, sizeof(PS5_TriggerParam) == 120 && offsetof(PS5_TriggerParam, side) == 8);
+
+/* A trigger effect in this driver's own format, which SDL_SendGamepadEffect takes too: 4 bytes {mode, a, b, c},
+ * for both triggers. The travel is ten zones, 0 to 9.
+ *   mode 0, off
+ *   mode 1, Feedback: resistance from position a (0..9) on, of strength b (0..8)
+ *   mode 2, Weapon: resistance from a (2..7) to b (a+1..8), of strength c (0..8), then it gives way */
+#define PS5_EFFECT_SIZE 4
+static const Uint8 ps5_effect_off[PS5_EFFECT_SIZE] = { 0 };
+/* The click has to come just before the runtime counts L or R, at about 95% of the travel */
+static const Uint8 ps5_effect_gamecube[PS5_EFFECT_SIZE] = { 2, 7, 8, 8 };
+
+typedef struct
+{
+    int32_t user, handle;            // -1: a free player
+    SDL_JoystickID id;               // 0: SDL has no joystick for it
+    Uint8 effect[PS5_EFFECT_SIZE];   // what the triggers were last given
+    bool intercepted;                // the shell had the pad at the last update
 } PS5_Pad;
 
 /* The buttons' bits, in the order of the joystick's buttons */
@@ -160,6 +191,33 @@ static void PS5_Scan(void)
 static bool PS5_Read(const PS5_Pad *pad, PS5_Sample *sample)
 {
     return pad->handle >= 0 && scePadReadState(pad->handle, sample) >= 0;
+}
+
+/* A console that refuses is said once; the controller goes on without the effect */
+static bool PS5_SetTriggers(PS5_Pad *pad, const Uint8 *effect)
+{
+    static bool refused;
+    const int player = (int)(pad - ps5_pads) + 1;
+    PS5_TriggerParam param;
+
+    /* kept even if the call fails, to be given again when the shell lets the pad go */
+    SDL_memmove(pad->effect, effect, PS5_EFFECT_SIZE);
+    SDL_zero(param);
+    param.mask = 3;
+    for (int i = 0; i < 2; i++) {
+        param.side[i].mode = effect[0];
+        SDL_memcpy(param.side[i].data, effect + 1, PS5_EFFECT_SIZE - 1);
+    }
+    const int result = pad->handle < 0 ? -1 : scePadSetTriggerEffect(pad->handle, &param);
+    if (result < 0) {
+        if (!refused) {
+            refused = true;
+            SDL_Log("ps5 pad: scePadSetTriggerEffect (player %d): 0x%08x", player, (unsigned)result);
+        }
+        return SDL_SetError("scePadSetTriggerEffect: 0x%08x", (unsigned)result);
+    }
+    SDL_Log("ps5 pad: player %d triggers: mode %u (%u %u %u)", player, effect[0], effect[1], effect[2], effect[3]);
+    return true;
 }
 
 static void PS5_JoystickDetect(void)
@@ -291,6 +349,8 @@ static bool PS5_JoystickOpen(SDL_Joystick *joystick, int device_index)
     joystick->nbuttons = SDL_arraysize(ps5_buttons);
     joystick->naxes = 6; // left x, left y, right x, right y, L2, R2
     SDL_SetBooleanProperty(SDL_GetJoystickProperties(joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
+    pad->intercepted = false;
+    PS5_SetTriggers(pad, ps5_effect_gamecube); // a reconnection opens a new joystick, so it comes through here
     return true;
 }
 
@@ -314,7 +374,10 @@ static bool PS5_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, U
 
 static bool PS5_JoystickSendEffect(SDL_Joystick *joystick, const void *data, int size)
 {
-    return SDL_Unsupported();
+    if (size != PS5_EFFECT_SIZE) {
+        return SDL_SetError("a trigger effect is %d bytes here", PS5_EFFECT_SIZE);
+    }
+    return PS5_SetTriggers((PS5_Pad *)joystick->hwdata, (const Uint8 *)data);
 }
 
 static bool PS5_JoystickSetSensorsEnabled(SDL_Joystick *joystick, bool enabled)
@@ -331,18 +394,23 @@ static Sint16 PS5_Stick(Uint8 value)
 static void PS5_JoystickUpdate(SDL_Joystick *joystick)
 {
     const Uint64 timestamp = SDL_GetTicksNS();
+    PS5_Pad *pad = (PS5_Pad *)joystick->hwdata;
     PS5_Sample sample;
 
-    if (!PS5_Read((const PS5_Pad *)joystick->hwdata, &sample)) {
+    if (!PS5_Read(pad, &sample)) {
         return;
     }
     if (sample.buttons & PS5_INTERCEPTED) {
+        pad->intercepted = true;
         /* Everything let go: what was held when the shell took the pad must not stay held */
         sample.buttons = 0;
         sample.left_x = sample.left_y = sample.right_x = sample.right_y = 128;
         sample.l2 = sample.r2 = 0;
     } else if (!sample.connected) {
         return;
+    } else if (pad->intercepted) {
+        pad->intercepted = false;
+        PS5_SetTriggers(pad, pad->effect); // the shell had the pad: what it did to the triggers is unknown
     }
     for (int i = 0; i < (int)SDL_arraysize(ps5_buttons); i++) {
         SDL_SendJoystickButton(timestamp, joystick, (Uint8)i, (sample.buttons & ps5_buttons[i]) != 0);
@@ -357,7 +425,13 @@ static void PS5_JoystickUpdate(SDL_Joystick *joystick)
 
 static void PS5_JoystickClose(SDL_Joystick *joystick)
 {
+    PS5_Pad *pad = (PS5_Pad *)joystick->hwdata;
+
     PS5_JoystickRumble(joystick, 0, 0);
+    /* Not for a controller that has gone: its player may already be another joystick's */
+    if (pad->id == joystick->instance_id) {
+        PS5_SetTriggers(pad, ps5_effect_off);
+    }
 }
 
 static void PS5_JoystickQuit(void)
