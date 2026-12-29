@@ -22,7 +22,7 @@ Saída: uma partida completa no PC, vanilla e P+ com code variants.
 | [x] | 1.1 | Fornecer dump RSBE01 rev 1 ou 2 | responsável | | A imagem está no PC, fora do git |
 | [x] | 1.2 | Build vanilla no PC, medindo tempo, RAM e tamanho do ELF | qa | 1.1 | `toolchain.md` seção 4 tem os números. 2026-12-28 |
 | [x] | 1.3 | Partida completa no PC | responsável + qa | 1.2 | Partida termina e o log não tem erro novo. 2026-12-28: uma luta do Classic, da seleção ao resultado, a 60 fps; a pessoa responsável não viu defeito |
-| [~] | 1.4 | Gravar um replay vanilla com checksum por frame | qa | 1.3 | Duas execuções no PC dão os mesmos checksums |
+| [x] | 1.4 | Gravar um replay vanilla com checksum por frame | qa | 1.3 | Duas execuções no PC dão os mesmos checksums. 2026-12-29: 3 iguais em 9838 retraces (`toolchain.md`, seção 4) |
 | [ ] | 1.5 | Spec de code variants do P+ 3.2.1 e build com ela | dev-plataforma | 1.2 | Instruções interpretadas por frame caem como em `docs/performance.md` |
 
 ## Fase 2: boot sem vídeo
@@ -71,6 +71,8 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [ ] | 4.4 | Medir 4 personagens: CPU do jogo, GX, GPU e custo da TLS | qa | 4.1 |
 | [ ] | 4.5 | Otimizar o que a 4.4 mostrar | orquestrador decide | 4.4 |
 | [ ] | 4.6 | Replay da 1.4 no PS5 com os mesmos checksums | qa | 1.4, 3.4 |
+
+Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, com `userdata` nova, o mesmo `Config.toml` e o mesmo `setting.txt`. O DualSense não pode alimentar a porta 1. O relógio do roteiro começa quando o cartão de abertura sai: se a diferença aparecer já nos menus, conferir isso primeiro.
 
 ## Fase 5: mods
 
