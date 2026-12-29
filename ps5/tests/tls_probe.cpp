@@ -262,11 +262,11 @@ void RunThread(Thread& thread) {
         say("1 %s: try native TLS", kNames[thread.who]);
         const unsigned bad = native_initial();
         native_addresses(thread.address);
-        say("1 %s: initial values %s (bits 0x%x); from %%fs:0: value %td, zeroed %td, aligned %td (mod 64 %zu)",
+        say("1 %s: initial values %s (bits 0x%x); from %%fs:0: value %td, zeroed %td, aligned %td (mod 32 %zu)",
             kNames[thread.who], bad ? "WRONG" : "right", bad,
             static_cast<ptrdiff_t>(thread.address[0] - thread.base),
             static_cast<ptrdiff_t>(thread.address[1] - thread.base),
-            static_cast<ptrdiff_t>(thread.address[2] - thread.base), static_cast<size_t>(thread.address[2] % 64));
+            static_cast<ptrdiff_t>(thread.address[2] - thread.base), static_cast<size_t>(thread.address[2] % 32));
         Check(thread, !bad, "initial values");
         native_at_exit(&thread.at_exit);
         native_write(tag);

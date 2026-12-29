@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The two ways PS5_Vulkan's converter loses native TLS in silence: compare link/title.elf with link/eboot.elf.
+"""Refuse a title whose native TLS the loader would not take or PS5_Vulkan's converter lost in silence: compare
+link/title.elf with link/eboot.elf.
 
   check_tls_title.py title.elf eboot.elf
 
@@ -21,6 +22,8 @@ def tls(path):
     found = [h for h in headers if h[0] == 7]
     assert len(found) == 1 and found[0][6], f"{path}: no PT_TLS with content"
     _, _, offset, address, _, file_size, memory_size, alignment = found[0]
+    # The console's loader refuses the whole title above 32: "alignment of segment 7 is 40. it must be less than 32"
+    assert alignment <= 32, f"{path}: PT_TLS aligned to {alignment}, the console's loader takes 32 at most"
     loads = [h for h in headers if h[0] == 1 and h[3] <= address and address + file_size <= h[3] + h[5]]
     assert len(loads) == 1, f"{path}: the TLS template is in no PT_LOAD's file bytes"
     assert offset - loads[0][2] == address - loads[0][3], f"{path}: PT_TLS offset is not where that PT_LOAD maps it"

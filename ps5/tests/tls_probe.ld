@@ -10,7 +10,9 @@
  * Where they are matters to the converter (tooling/native/sce_module_writer.cpp), which fails in silence otherwise:
  * it takes the file offset of the TLS template from the RELRO segment, so they are in it; its RELRO starts at a RELRO
  * section and the process parameters follow the last one, so they are between .got and .init_array; and it raises the
- * alignment of PT_TLS to 32 bytes, which would move the offsets the linker computed, so both are aligned to 64.
+ * alignment of PT_TLS to 32 bytes, which would move the offsets the linker computed, so both are aligned to 32. The
+ * console's loader takes no more: with 64 it refused the whole title before main ("alignment of segment 7 is 40. it
+ * must be less than 32"), and clang's maximum for a thread_local on this target is 32 as well.
  *
  * Keeps code, immutable data, RELRO, and writable data in distinct address
  * ranges. The native converter replaces LLVM's generic dynamic metadata.
@@ -49,8 +51,8 @@ SECTIONS {
     } : relro
     .got : { *(.got) } : relro
     .got.plt : { *(.got.plt) } : relro
-    .tdata : ALIGN(64) { *(.tdata .tdata.*) } : relro : tls
-    .tbss : ALIGN(64) { *(.tbss .tbss.*) } : relro : tls
+    .tdata : ALIGN(32) { *(.tdata .tdata.*) } : relro : tls
+    .tbss : ALIGN(32) { *(.tbss .tbss.*) } : relro : tls
     .preinit_array : {
         PROVIDE_HIDDEN(__preinit_array_start = .);
         KEEP(*(.preinit_array))
@@ -89,6 +91,7 @@ SECTIONS {
 
 ASSERT(__fini_array_end > ADDR(.tdata) + SIZEOF(.tdata),
        "no RELRO section after .tdata: the converter would write the process parameters over it")
+ASSERT(ALIGNOF(.tdata) <= 32 && ALIGNOF(.tbss) <= 32, "TLS aligned above 32: the console's loader refuses the title")
 
 PROVIDE(__eh_frame_start = ADDR(.eh_frame));
 PROVIDE(__eh_frame_end = ADDR(.eh_frame) + SIZEOF(.eh_frame));

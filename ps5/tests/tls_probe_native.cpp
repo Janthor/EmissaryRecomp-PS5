@@ -14,11 +14,11 @@ uint64_t g_anchor;  // what the thread's pointer starts with: a relocation insid
 // External linkage, so that the compiler cannot assume what they hold
 __thread uint64_t tls_value = kValue;
 __thread uint64_t* tls_pointer = &g_anchor;
-// Aligned to 64, which clang refuses for a thread_local on the console's target (its maximum is 32): the assembler
-// takes it, and the question is what the loader does with it. The values are kAligned + 0 to 7.
+// Eight words aligned to 32, the most the console takes (tls_probe.ld). Defined in assembly, which fixes where they
+// are whatever the compiler thinks of the alignment. The values are kAligned + 0 to 7.
 extern __thread uint64_t tls_aligned[8];
 asm(".pushsection .tdata,\"awT\",@progbits\n"
-    ".balign 64\n"
+    ".balign 32\n"
     ".globl tls_aligned\n"
     ".type tls_aligned,@tls_object\n"
     ".size tls_aligned,64\n"
@@ -41,7 +41,7 @@ extern "C" unsigned native_initial(void) {
         if (tls_aligned[i] != kAligned + i) bad |= kTlsAligned;
     uintptr_t at = reinterpret_cast<uintptr_t>(tls_aligned);
     asm volatile("" : "+r"(at));  // the compiler knows the alignment it asked for, and would answer for the loader
-    if (at % 64) bad |= kTlsAlignment;
+    if (at % 32) bad |= kTlsAlignment;
     if (tls_pointer != &g_anchor) bad |= kTlsPointer;
     return bad;
 }
