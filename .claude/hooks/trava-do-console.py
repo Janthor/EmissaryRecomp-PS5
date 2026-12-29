@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """PreToolUse hook for the ps5upload MCP: enforces docs/ps5/toolchain.md section 6 for every agent and the main chat.
-Reads pass, writes pass only inside the port's two title folders (but not below PPSA99412/userdata, the person's
-save), anything else waits for the person.
+Reads pass, writes pass only inside the port's two title folders (but not below PPSA99412/userdata or
+userdata.pessoa*, the person's save), anything else waits for the person.
 It sees MCP calls only, not Bash. `trava-do-console.py --test` checks the rules."""
 import json, os, posixpath, sys, tempfile
 
 PREFIX = "mcp__ps5upload__"
 TITLES = ("PPSA99412", "PPSA99413")
 HOMES = tuple("/data/homebrew/" + t for t in TITLES)
-KEPT = HOMES[0] + "/userdata"  # the person's save, mods and settings: the folder is only renamed whole
 ASKABLE = ("default", "acceptEdits", "auto", "plan")  # modes where "ask" reaches a person; any other mode denies
 READ = set("""
     api_catalog api_describe console_ui_state consoles_connect_timings consoles_discover consoles_link_history
@@ -41,6 +40,19 @@ def clean(path):
     return posixpath.normpath("/" + path.lstrip("/"))
 
 
+def theirs(name):
+    """A folder of PPSA99412 with the person's save, mods and settings, in use or set aside by a test."""
+    return name == "userdata" or name.startswith("userdata.pessoa")
+
+
+def kept(path):
+    """0 if a clean path is in none of those folders, 1 if it is one of them, more if it is below."""
+    if not path or not path.startswith(HOMES[0] + "/"):
+        return 0
+    parts = path[len(HOMES[0]) + 1:].split("/")
+    return len(parts) if theirs(parts[0]) else 0
+
+
 def problem(name, args):
     """None if the call may run by itself, else why not."""
     if not name.startswith(PREFIX) or not isinstance(args, dict):
@@ -68,11 +80,15 @@ def problem(name, args):
             return f"{key}={args.get(key)!r} não dá para interpretar"
         if key in paths and not any(path.startswith(h + "/") or paths[key] and path == h for h in HOMES):
             return f"{key}={path!r} não está dentro de {' nem de '.join(HOMES)}"
-        if path.startswith(KEPT + "/"):
+        if kept(path) > 1:
             return f"{key}={path!r} mexe no userdata da pessoa"
+    if tool == "files_move":
+        ends = [clean(args["from"]), clean(args["to"])]
+        if any(map(kept, ends)) and any(posixpath.dirname(e) != HOMES[0] for e in ends):
+            return f"o userdata da pessoa só troca de nome dentro de {HOMES[0]}"
     # a folder or archive sent over the title can carry a userdata with it
     root = clean(args.get("dest_root"))
-    if root == KEPT:
+    if kept(root):
         return "envio direto no userdata da pessoa"
     if root == HOMES[0]:
         if tool == "upload_archive":
@@ -80,7 +96,7 @@ def problem(name, args):
         src = args.get("src_dir")
         if not (isinstance(src, str) and os.path.isabs(src) and os.path.isdir(src)):
             return "não deu para conferir se src_dir traz um userdata"
-        if os.path.lexists(os.path.join(src, "userdata")):
+        if any(map(theirs, os.listdir(src))):
             return "src_dir traz um userdata, que cairia sobre o da pessoa"
 
 
@@ -118,6 +134,9 @@ def test():
     plain, carries = tmp.name + "/plain", tmp.name + "/carries"
     os.makedirs(plain + "/sub/userdata")  # deeper down it does not land on the person's
     os.makedirs(carries + "/userdata")
+    aside = user + ".pessoa-6.7c"
+    os.makedirs(tmp.name + "/saved/userdata.pessoa")
+    os.makedirs(tmp.name + "/test/userdata.teste")
     for want, tool, args in [
         # reads
         ("pass", "files_list", {"path": "/data"}),
@@ -189,6 +208,26 @@ def test():
         ("ask", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": ours}),
         ("ask", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": user}),
         ("pass", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": user + ".teste"}),
+        # the same folder while a test has it set aside
+        ("pass", "files_move", {"from": user, "to": aside}),
+        ("pass", "files_move", {"from": aside, "to": user}),
+        ("pass", "files_move", {"from": user, "to": user + ".teste"}),  # the test's own goes back after the run
+        ("ask", "files_move", {"from": user, "to": ours + "/bak/userdata"}),
+        ("ask", "files_move", {"from": user, "to": probe + "/userdata"}),
+        ("ask", "files_move", {"from": aside, "to": probe + "/x"}),
+        ("ask", "files_move", {"from": user + ".pessoa", "to": ours + "/bak/x"}),
+        ("ask", "files_move", {"from": probe + "/userdata", "to": user}),
+        ("ask", "files_move", {"from": aside + "/save.bin", "to": ours + "/save.bin"}),
+        ("ask", "files_write", {"path": user + ".pessoa/Config.toml", "text": "x"}),
+        ("ask", "files_write", {"path": aside + "/Config.toml", "text": "x"}),
+        ("ask", "files_mkdir", {"path": aside + "/nand"}),
+        ("ask", "files_copy", {"from": aside + "/save.bin", "to": user + ".teste/save.bin"}),
+        ("ask", "files_copy", {"from": user + ".teste/save.bin", "to": aside + "/save.bin"}),
+        ("ask", "upload_file", {"src": "/tmp/s", "dest": aside + "/save.bin"}),
+        ("ask", "upload_dir", {"src_dir": plain, "dest_root": aside}),
+        ("ask", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": aside}),
+        ("ask", "upload_dir", {"src_dir": tmp.name + "/saved", "dest_root": ours}),
+        ("pass", "upload_dir", {"src_dir": tmp.name + "/test", "dest_root": ours}),
         # titles
         ("pass", "games_launch", {"title_id": "PPSA99412"}),
         ("pass", "games_stop", {"title_id": "PPSA99413"}),
