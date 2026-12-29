@@ -72,6 +72,8 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [ ] | 4.4 | Medir 4 personagens: CPU do jogo, GX, GPU e custo da TLS | qa | 4.1 |
 | [ ] | 4.5 | Otimizar o que a 4.4 mostrar | orquestrador decide | 4.4 |
 | [ ] | 4.6 | Replay da 1.4 no PS5 com os mesmos checksums | qa | 1.4, 3.4 |
+| [~] | 4.7 | Gatilhos adaptativos com o clique do GameCube (`planos/4.7-gatilhos.md`), pedido da pessoa responsável | dev-plataforma | 4.1 |
+| [ ] | 4.8 | `build-game.sh` reaproveita a tradução quando nenhuma função nativa mudou. Hoje retraduz sempre, e o `dotnet` pode morrer por falta de RAM | dev-plataforma | 2.9 |
 
 Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, com `userdata` nova, o mesmo `Config.toml` e o mesmo `setting.txt`. O DualSense não pode alimentar a porta 1. O relógio do roteiro começa quando o cartão de abertura sai: se a diferença aparecer já nos menus, conferir isso primeiro.
 
