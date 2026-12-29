@@ -16,8 +16,8 @@ Escrito em 2026-12-29, 19 h. Trocar este bloco a cada marco: a pessoa responsáv
 
 1. **6.7, velocidade do quadro refeito:** JIT e TLS nativa prontos no mesmo título, com os testes dos dois aprovados no console sem o jogo. **Falta medir o jogo**, em dois lançamentos: `BRAWL_JIT=0` e padrão. Os limites estão em `planos/6.7-velocidade.md`, passos d1 e d3.
    - Título: `wt-6.7f-tls-jogo/build/titulo-6.7f-jogo/PPSA99412`, branch `ps5-6.7f-tls-jogo` (`90e0bd6`), que contém a `ps5-6.7d-jit`. As duas só entram em `ps5` depois da medida.
-   - A rodada das 19:07 de 2026-12-29 não começou: o console não respondia na rede, por causa desconhecida (desligado, em repouso ou caído). Nada foi escrito nele. O último lançamento, a suíte do JIT, tinha terminado bem às 18:51, sem aviso no syslog por mais de 60 s.
-   - Antes de repetir: a pessoa diz como o encontrou; cópia nova do `userdata`; a trava ligada.
+   - A rodada das 19:07 de 2026-12-29 não começou porque o console estava em modo repouso (dito pela pessoa responsável); não foi queda. Nada foi escrito nele.
+   - Rodada retomada em seguida pelo `qa`. Registros em `wt-6.7f-tls-jogo/build/qa-6.7f/`. Antes de cada rodada: cópia nova do `userdata` e a trava ligada.
 2. **Queda do console por lançamentos seguidos:** segunda vez, às 17:36 de 2026-12-29. No máximo 3 lançamentos por sessão; a regra inteira está em `toolchain.md`, seção 6.
 3. **Congelamento abaixo:** esperar que se repita, com a vigia ligada (`ps5/tests/vigia.py <console> <pasta>`, só leitura). Não há o que corrigir sem uma segunda ocorrência.
 
