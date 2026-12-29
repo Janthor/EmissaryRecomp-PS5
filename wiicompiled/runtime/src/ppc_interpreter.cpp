@@ -3478,7 +3478,7 @@ void detail::JitDirectContinue(DirectEnterState*, Frame*, uint64_t, JitLink*) {}
 const FastEntrySlot* detail::JitThreadFastEntries() noexcept { return nullptr; }
 #endif
 
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(MKW_JIT_OPTIONAL_CALLS)
 // Only jit_enter_direct's slow exit calls it, always with its caller's state (the lift, whose state is null, is Linux's).
 void detail::JitDirectContinueCaught(DirectEnterState* ds, Frame* f, uint64_t statusAndNext, JitLink* link) noexcept {
     try {

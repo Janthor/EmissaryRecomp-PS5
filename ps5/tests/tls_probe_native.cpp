@@ -14,7 +14,7 @@ uint64_t g_anchor;  // what the thread's pointer starts with: a relocation insid
 // External linkage, so that the compiler cannot assume what they hold
 __thread uint64_t tls_value = kValue;
 __thread uint64_t* tls_pointer = &g_anchor;
-// Eight words aligned to 32, the most the console takes (tls_probe.ld). Defined in assembly, which fixes where they
+// Eight words aligned to 32, the most the console takes (tools/title.ld). Defined in assembly, which fixes where they
 // are whatever the compiler thinks of the alignment. The values are kAligned + 0 to 7.
 extern __thread uint64_t tls_aligned[8];
 asm(".pushsection .tdata,\"awT\",@progbits\n"

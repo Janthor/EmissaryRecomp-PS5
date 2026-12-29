@@ -54,7 +54,7 @@ cmake -G Ninja -S "$out/translate/source/wiicompiled/runtime" -B "$out/native" \
     -DPS5_PORT_DIR="$port" -DPS5_VULKAN_DIR="$vulkan" -DPS5_CONSOLE_OBJECT="$console" \
     -DPS5_SCE_SYS="$port/ps5/sce_sys" \
     -DCMAKE_BUILD_TYPE=Release -DMKW_TRANSLATED_COMPILE_JOBS="$jobs" \
-    -DMKW_BUILD_PRODUCTS=ON -DBRAWL_ONLINE_ROOT=
+    -DMKW_BUILD_PRODUCTS=ON -DBRAWL_ONLINE_ROOT= -DMKW_JIT=ON
 # Ninja sees neither RADV's archive nor what link-title.sh compiles: link again each time
 rm -f "$out/native/WiiCompiled"
 # expansion_gate.py (a report after the link) starts one objdump per CPU unless told otherwise

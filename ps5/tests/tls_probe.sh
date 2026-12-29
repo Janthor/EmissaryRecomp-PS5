@@ -36,6 +36,8 @@ flags+=(-DMKW_PLATFORM_PS5=1)
 "$sdk/bin/prospero-clang++" "${flags[@]}" -std=c++20 -c "$tests/tls_probe.cpp" -o "$out/obj/tls_probe.o"
 "$sdk/bin/prospero-clang++" "${flags[@]}" "${native[@]}" -std=c++20 -c "$tests/tls_probe_native.cpp" \
     -o "$out/obj/tls_probe_native.o"
-PS5_RADV=0 PS5_LINKER_SCRIPT="$tests/tls_probe.ld" bash "$root/ps5/tools/link-title.sh" "$out" "$tests/sce_sys" \
+PS5_RADV=0 bash "$root/ps5/tools/link-title.sh" "$out" "$tests/sce_sys" \
     "$out"/obj/{console,tls_probe,tls_probe_native,libco}.o
-python3 -I "$tests/check_tls_title.py" "$out/link/title.elf" "$out/link/eboot.elf"
+# link-title.sh checked the title already: the probe's own initial values too
+python3 -I "$root/ps5/tools/check-tls.py" "$out/link/title.elf" "$out/link/eboot.elf" \
+    0x1122334455667788 0xA11A11A11A11A100 0xA11A11A11A11A107

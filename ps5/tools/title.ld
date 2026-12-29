@@ -5,7 +5,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
  * A copy of PS5_Vulkan's tooling/native/ps5-pie.ld with the unwind symbols of tooling/psbc/ps5-pie-unwind.ld, for
- * tls_probe's title (link-title.sh's PS5_LINKER_SCRIPT). Changed for this port: a PT_TLS, and .tdata and .tbss.
+ * every title link-title.sh links. Changed for this port: a PT_TLS, and .tdata and .tbss. check-tls.py checks the
+ * result.
  *
  * Where they are matters to the converter (tooling/native/sce_module_writer.cpp), which fails in silence otherwise:
  * it takes the file offset of the TLS template from the RELRO segment, so they are in it; its RELRO starts at a RELRO

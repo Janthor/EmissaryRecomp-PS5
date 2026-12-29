@@ -18,6 +18,15 @@ extern "C" char etext[];
 #elif defined(_WIN32)
 #include <windows.h>
 #define MKW_JIT_MEMORY_HOST 1
+#elif defined(MKW_PLATFORM_PS5)
+// Direct memory, through the platform layer: the console refuses execute at map time and does not run mmap's RWX pages
+// (docs/ps5/planos/6.7-velocidade.md).
+#include <ps5platform/exec.h>
+#include <unistd.h>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#define MKW_JIT_MEMORY_HOST 1
 #else
 #define MKW_JIT_MEMORY_HOST 0
 #endif
@@ -233,7 +242,21 @@ Region MapRegion(size_t bytes) {
         return region;
     }
 #endif
-#if defined(_WIN32)
+#if defined(MKW_PLATFORM_PS5)
+    // Within a rel32 displacement of the text (the anchor, this function), so that calls into it are `call rel32`; anywhere when
+    // nothing is free there, and with BRAWL_JIT_FAR_MEMORY=1, as the other hosts' NearSpace.
+    static const bool far = [] {
+        const char* v = std::getenv("BRAWL_JIT_FAR_MEMORY");
+        return v != nullptr && *v != '\0' && *v != '0';
+    }();
+    void* base = far ? nullptr : ps5_exec_allocate(size, reinterpret_cast<uintptr_t>(&MapRegion));
+    if (!base) base = ps5_exec_allocate(size, 0);
+    if (!base) {
+        static std::atomic_flag said = ATOMIC_FLAG_INIT;
+        if (!said.test_and_set()) std::printf("jit: no executable memory (%zu bytes): the interpreter runs what is not compiled\n", size);
+        return region;
+    }
+#elif defined(_WIN32)
     if (void* const nearBase = NearSpace::Get().Map(size)) {
         region.base = nearBase;
         region.size = size;
@@ -305,7 +328,9 @@ Region MapRegionHuge(size_t bytes) {
 #endif
 
 void UnmapRegion(Region region) {
-#if defined(_WIN32)
+#if defined(MKW_PLATFORM_PS5)
+    ps5_exec_release(region.base);
+#elif defined(_WIN32)
     if (NearSpace::Get().Unmap(region.base, region.size)) return;
     VirtualFree(region.base, 0, MEM_RELEASE);
 #else

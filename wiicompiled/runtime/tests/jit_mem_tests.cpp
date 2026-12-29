@@ -1114,6 +1114,11 @@ void FaultsFromThreads() {
     }
 }
 
+#if defined(MKW_PLATFORM_PS5)
+// No store view on the PS5, so no fault handler of the JIT's for another one to share SIGSEGV with.
+void InstallForeignHandler() {}
+void ForeignFaults() {}
+#else
 // --- faults that are not the JIT's: passed on to the handler installed beside the JIT's --------------------------------------
 // A store instruction in executable memory that is no registered site (mov dword [arg0], 0x11223344; ret), made to fault at an
 // address in the store view (where the JIT's handler looks) and at one outside it: both reach the test's handler, which skips
@@ -1189,6 +1194,7 @@ void ForeignFaults() {
     }
     JitExecMemory::Free(region);
 }
+#endif
 
 }  // namespace
 

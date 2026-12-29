@@ -36,6 +36,7 @@
 int sceSystemServiceHideSplashScreen(void);
 int sceSystemServiceLoadExec(const char *path, const char *const *argv);
 int sceKernelUsleep(unsigned microseconds);
+int ps5_tls_right(void); /* shims.c */
 
 int __real_vfprintf(FILE *stream, const char *format, va_list arguments);
 int __real_fputs(const char *text, FILE *stream);
@@ -299,6 +300,7 @@ __wrap_main(int argc, char **argv)
              (unsigned long long)(memory.flexible_bytes >> 20));
    else
       printf("boot: memory query failed\n");
+   printf("boot: native TLS initial values %s\n", ps5_tls_right() ? "right" : "WRONG");
    log_batch();
    return __real_main(1, arguments);
 }

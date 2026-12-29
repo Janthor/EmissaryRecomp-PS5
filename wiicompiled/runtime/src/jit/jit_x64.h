@@ -47,6 +47,13 @@
 
 #include "../ppc_interpreter_internal.h"
 
+// Unwind tables as DWARF FDEs (EhFrameRecord, jit_x64.cpp): Linux x86-64 (libgcc) and the PS5 (libunwind).
+#if (defined(__linux__) && defined(__x86_64__)) || defined(MKW_PLATFORM_PS5)
+#define MKW_JIT_DWARF_UNWIND 1
+#else
+#define MKW_JIT_DWARF_UNWIND 0
+#endif
+
 namespace PpcInterpreter::detail::x64 {
 
 // --- host ABI ------------------------------------------------------------------------------------------------------
@@ -61,7 +68,10 @@ inline constexpr bool kWin64 = false;
 // exception unwind through blocks. Linux x86-64: unwound via per-chunk .eh_frame FDEs. Windows x64: via function tables
 // (RtlAddFunctionTable, jit_x64.cpp), unless BRAWL_JIT_DIRECT_CALLS=0 (decided once, at start-up): then blocks run at the
 // trampoline's level and every call into C++ or translated code goes through a noexcept shim, as with no tables.
-#if defined(__linux__) && defined(__x86_64__)
+#if defined(MKW_JIT_OPTIONAL_CALLS)
+// Set by BuildShared, before any code is emitted: the PS5 applies env.txt after static initialization.
+inline bool kDirectCalls = false;
+#elif defined(__linux__) && defined(__x86_64__)
 inline constexpr bool kDirectCalls = true;
 #elif defined(_WIN32) && defined(__x86_64__)
 extern const bool kDirectCalls;
