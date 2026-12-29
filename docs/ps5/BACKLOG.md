@@ -25,8 +25,6 @@ As duas usam a mesma pasta de build do PS5 (`wt-4.8-traducao/build/ps5-game`), u
 
 **Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a sonda USB.
 
-**Capturas antigas no console:** são 12 `shot_*.bmp` de teste na pasta do jogo, 124 MB. Em 2026-12-29 a pessoa autorizou apagar no chat, mas o pedido do ps5upload voltou como recusado. Continuam lá; não tentar de novo sem ela pedir.
-
 **Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
 
 ## Fase 0: planejamento
