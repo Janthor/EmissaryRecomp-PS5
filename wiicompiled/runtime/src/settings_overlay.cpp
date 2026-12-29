@@ -36,6 +36,9 @@ extern "C" uint8_t* aurora_load_png_rgba(const char* path, uint32_t* width, uint
 #include "generated/RuntimeConfig.h"
 #include "wii_remote_input.h"
 #include "brawl_online_core.h"
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_pad_settings.h"
+#endif
 
 #include <imgui.h>
 #include <SDL3/SDL_dialog.h>
@@ -2647,6 +2650,9 @@ void Draw() noexcept {
     // thread as PADRead, so no concurrent access to the scanner's state.
     WiiRemoteInput::Poll();
     ApplyConfiguredMappings();
+#if defined(MKW_PLATFORM_PS5)
+    Ps5ApplyPadSettings();
+#endif
     // Background Audio off: silent while the window is not in focus.
     AudioBackend::Instance().SetWindowFocus(aurora_window_focused());
     PersistDisplayModeIfChanged();

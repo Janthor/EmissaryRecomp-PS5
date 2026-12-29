@@ -328,7 +328,9 @@ void ControlsRows(std::vector<MenuRow>& rows) {
         return;
     }
 #endif
-#if !defined(MKW_PLATFORM_PS5)  // no keyboard or mouse on the console
+#if defined(MKW_PLATFORM_PS5)
+    Ps5PadRows(rows);  // in place of the keyboard's rows
+#else
     uint32_t keyCount = 0;
     auto* keys = PADGetKeyButtonBindings(port, &keyCount);
     rows.push_back({"Keyboard and mouse", OnOff(keys != nullptr), "Use the keyboard as this player's controller instead of a pad.",
