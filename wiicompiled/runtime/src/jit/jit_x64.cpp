@@ -3252,7 +3252,8 @@ const JitBackend* JitX64Backend() {
         if (!BuildShared()) return nullptr;
         g_backend.enterDirect = x64::g_shared.enterDirect;
 #if defined(MKW_PLATFORM_PS5)
-        std::printf("jit: on, direct calls %d, aliased window %d\n", x64::kDirectCalls ? 1 : 0, LeanWindow::g_aliased ? 1 : 0);
+        std::printf("jit: on, direct calls %d, aliased window %d, code at %p, text at %p\n", x64::kDirectCalls ? 1 : 0,
+                    LeanWindow::g_aliased ? 1 : 0, x64::g_shared.region.base, reinterpret_cast<void*>(&JitX64Backend));
 #endif
         return &g_backend;
     }();

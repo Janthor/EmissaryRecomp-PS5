@@ -25,6 +25,7 @@ extern "C" char etext[];
 #include <unistd.h>
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #define MKW_JIT_MEMORY_HOST 1
 #else
 #define MKW_JIT_MEMORY_HOST 0
@@ -242,7 +243,14 @@ Region MapRegion(size_t bytes) {
     }
 #endif
 #if defined(MKW_PLATFORM_PS5)
-    void* const base = ps5_exec_allocate(size, 0);
+    // Within a rel32 displacement of the text (the anchor, this function), so that calls into it are `call rel32`; anywhere when
+    // nothing is free there, and with BRAWL_JIT_FAR_MEMORY=1, as the other hosts' NearSpace.
+    static const bool far = [] {
+        const char* v = std::getenv("BRAWL_JIT_FAR_MEMORY");
+        return v != nullptr && *v != '\0' && *v != '0';
+    }();
+    void* base = far ? nullptr : ps5_exec_allocate(size, reinterpret_cast<uintptr_t>(&MapRegion));
+    if (!base) base = ps5_exec_allocate(size, 0);
     if (!base) {
         static std::atomic_flag said = ATOMIC_FLAG_INIT;
         if (!said.test_and_set()) std::printf("jit: no executable memory (%zu bytes): the interpreter runs what is not compiled\n", size);
