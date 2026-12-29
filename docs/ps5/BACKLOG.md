@@ -77,6 +77,7 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [x] | 4.9 | Atraso do controle, pedido da pessoa responsável (`planos/4.9-atraso.md`). 2026-12-29: de até 150 ms crescentes para 14,7 ms fixos entre o quadro pronto e a tela, em 3x. Aprovado pela pessoa responsável | dev-plataforma | 4.8 |
 | [x] | 4.10 | Saída acima de 1080p, 120 Hz e VRR, pedido da pessoa responsável (`planos/4.10-120hz-vrr.md`). 2026-12-29: Brawl a 120 quadros por segundo com VRR, movimento e atraso aprovados pela pessoa responsável. 1440p e 4K a 120 e 1080p a 60 também abrem. Padrão: 60 FPS e tela de 60 Hz | dev-graficos | 4.4, 4.9 |
 | [x] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`). Menu e save state aprovados no console em 2026-12-29, e as opções de tela aparecem na aba Graphics | dev-plataforma | 4.7, 4.8, 4.10 |
+| [ ] | 4.12 | Adaptador de controle de GameCube, pedido da pessoa responsável (`planos/4.12-adaptador-gamecube.md`). Primeiro uma sonda, para saber se o título alcança o USB | dev-plataforma | 4.1 |
 
 A Fase 4 terminou em 2026-12-29, com a ressalva do cenário pesado na 4.4. O jogo de PC recompilado inteiro da `5309605` dá o mesmo replay da referência nas 4 colunas (405 s de build, pico de 5,6 GB). Em andamento: 5.1 a 5.3, numa rodada só.
 
@@ -91,6 +92,8 @@ Saída: partida de P+ a 60 fps, sem divergência de checksum contra o replay.
 - [x] 5.1 SD virtual em `/app0/userdata`: o P+ abre e luta a 59,9 fps com 2 lutadores, só com o interpretador
 - [ ] 5.2 P+ 3.2.1 com code variants (suspensa: só se o interpretador não bastar para o rollback, 6.4)
 - [ ] 5.3 Medida e checksum contra o PC
+- [~] 5.4 Gerenciador de mods na tela inicial, antes de o jogo abrir, pedido da pessoa responsável (`planos/5.4-gestor-de-mods.md`)
+- [~] 5.5 Mods de teste: P+Ex, Brawl Minus e um mod de arquivo, provados no PC
 
 ## Fase 6: online
 
