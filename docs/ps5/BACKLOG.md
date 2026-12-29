@@ -29,7 +29,9 @@ Saída: uma partida completa no PC, vanilla e P+ com code variants.
 
 Saída: o klog mostra o loop principal do jogo rodando.
 
-A 2.3 e a 2.4 são um só título, `ps5/tests` (`PPSA99413`). A 2.5 partiu do primeiro commit delas (`94f9d31`) e precisa trazer o `ps5` atual antes do merge.
+A 2.3 e a 2.4 são um só título, `ps5/tests` (`PPSA99413`). A 2.6 e a 3.1 andam juntas: a 2.6 mexe em `ps5/src/`, `ps5/sce_sys/` e no fim do `ps5/tools/build.sh`; a 3.1, em `ps5/sdl/`, `ps5/patches/` e nas opções do SDL em `ps5/cmake/ps5-title.cmake`.
+
+A 2.7 usa os 26 títulos do `ps5/tools/build.sh`. Previsto, lido no código: `gecko_handler` abre um arquivo por caminho do PC, os testes que usam `/tmp` podem falhar e as variantes por variável de ambiente precisam do `env.txt` da 2.6.
 
 Falta na 2.1: repetir do zero com a versão final. A pasta vazia passou (1 min 58 s) antes de entrarem o segundo SDK e a correção do `compiler-rt`.
 
@@ -39,8 +41,8 @@ Falta na 2.1: repetir do zero com a versão final. A pasta vazia passou (1 min 5
 | [x] | 2.2 | `ps5/tools/check-elf.sh`: recusar AVX-512 fora do BLAKE3 | dev-plataforma | | Reprova o ELF ruim e aprova o bom. 2026-12-28: `test-check-elf.sh` passa |
 | [x] | 2.3 | Teste de fibras: título mínimo com o libco do runtime | dev-plataforma, qa | 2.1 | Um milhão de trocas no 14.42, ou plano B aplicado. 2026-12-28: 19,3 ms, 3 rodadas |
 | [x] | 2.4 | Teste de memória: `mkw_lean_window_tests` sobre `ps5_shm` e `ps5_vrange` | dev-plataforma, qa | 2.1 | Passa no 14.42, espelhos da MEM1 compartilhados. 2026-12-28: 3 rodadas |
-| [~] | 2.5 | `MKW_PLATFORM_PS5` no CMake; runtime e Aurora compilam sem o jogo | dev-plataforma | 2.1 | `ninja` termina; testes do PC sem falha nova |
-| [ ] | 2.6 | Cola `ps5/src`: startup, caminhos em `/app0`, log no klog e em arquivo, `env.txt` | dev-plataforma | 2.5 | Título sobe e escreve o log |
+| [x] | 2.5 | `MKW_PLATFORM_PS5` no CMake; runtime e Aurora compilam sem o jogo | dev-plataforma | 2.1 | `ninja` termina; testes do PC sem falha nova. 2026-12-28: `ps5/tools/build.sh` do zero, 26 títulos; PC em 61 de 67 |
+| [~] | 2.6 | Cola `ps5/src`: startup, caminhos em `/app0`, log no klog e em arquivo, `env.txt` | dev-plataforma | 2.5 | Título sobe e escreve o log |
 | [ ] | 2.7 | Testes do runtime que não usam o jogo, rodando no console | qa | 2.3, 2.4, 2.6 | Mesma linha de base do PC |
 | [ ] | 2.8 | Ligar o jogo; medir ELF e memória livre no `main` | dev-plataforma, qa | 1.2, 2.6 | O loop principal aparece no klog |
 
@@ -50,7 +52,7 @@ Saída: menu principal na tela.
 
 | | ID | Tarefa | Papel | Dep. | Pronto quando |
 |---|---|---|---|---|---|
-| [ ] | 3.1 | Driver SDL de vídeo e patch de conformidade | dev-graficos | 2.5 | `SDL_CreateGPUDevice` devolve um dispositivo no console |
+| [~] | 3.1 | Driver SDL de vídeo e patch de conformidade | dev-graficos | 2.5 | `SDL_CreateGPUDevice` devolve um dispositivo no console |
 | [ ] | 3.2 | Triângulo por SDL_GPU | dev-graficos, qa | 3.1 | Captura correta e 59,9 fps |
 | [ ] | 3.3 | Aurora com GLSL, SPIR-V e ACO no console; caches em `/app0/userdata` | dev-graficos | 3.2 | Segunda execução não recompila |
 | [ ] | 3.4 | Menu principal | dev-graficos, qa | 2.8, 3.3 | Captura igual à do PC |

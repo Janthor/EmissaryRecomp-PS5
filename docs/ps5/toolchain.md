@@ -13,7 +13,7 @@ Medido em 2026-12-28 na máquina de desenvolvimento: CachyOS, 12 threads, 15 GB 
 | Traduzir o Brawl e ligar o jogo no PC | Traduz, compila, liga e joga (seção 4) |
 | Tempo e RAM do build completo do jogo | Medido (seção 4) |
 | SDK do PS5 + RADV + título | Compila e roda no FW 14.42 (`gpu-gate.md`) |
-| Runtime do EmissaryRecomp para PS5 | Não tentado; o CMake recusa a plataforma (`inventario.md`, risco 2) |
+| Runtime do EmissaryRecomp para PS5 | Compila com Aurora e SDL3, sem o jogo (seção 5). Fibras e memória rodam no console; o resto não foi testado lá |
 
 ## 2. Medidas
 
@@ -116,6 +116,18 @@ São dois SDKs. O do RADV é antigo para o port: não tem `ps5_vrange_commit` ne
 O script baixa as revisões da tabela (menos o PS5_VulkanTemplate), o zlib e o `compiler-rt`, confere os hashes e gera o SDK, o `libc.prx`, o `ps5-native-tool` e o RADV release. Ao final, imprime as variáveis para o build de um título. O que já está na revisão certa não é refeito.
 
 Medido em 2026-12-28, em pasta vazia, com 5 jobs: 1 min 58 s e 2,1 GB. O `libc.prx` saiu com o SHA-256 que o PS5_Vulkan documenta (`e6ff45d1...a0036`).
+
+Depois do `setup.sh`, para compilar o runtime, o Aurora, o SDL3 e os testes do runtime:
+
+```sh
+ps5/tools/build.sh            # sai em build/ps5; JOBS=n para limitar (padrão 5)
+```
+
+Cada teste vira um título em `build/ps5/<teste>.title/PPSA99413`, já aprovado pelo `check-elf.sh`. A pasta completa ocupa 6,8 GB.
+
+- Todos usam o mesmo ID, então vai um por vez ao console.
+- Os links são feitos um por vez, porque o `radv-link.sh` grava um temporário de nome fixo em `ref/PS5_Vulkan/build`. Não ligue títulos em duas worktrees ao mesmo tempo.
+- O Clang para PS5 escreve os construtores em `.ctors`, na ordem inversa da que o CRT percorre. O `ps5/tools/cc-init-array.sh` corrige isso em toda compilação.
 
 Para o título de teste do RADV:
 
