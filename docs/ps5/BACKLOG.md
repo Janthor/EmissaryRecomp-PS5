@@ -78,7 +78,7 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [x] | 4.10 | Saída acima de 1080p, 120 Hz e VRR, pedido da pessoa responsável (`planos/4.10-120hz-vrr.md`). 2026-12-29: Brawl a 120 quadros por segundo com VRR, movimento e atraso aprovados pela pessoa responsável. 1440p e 4K a 120 e 1080p a 60 também abrem. Padrão: 60 FPS e tela de 60 Hz | dev-graficos | 4.4, 4.9 |
 | [x] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`). Menu e save state aprovados no console em 2026-12-29, e as opções de tela aparecem na aba Graphics | dev-plataforma | 4.7, 4.8, 4.10 |
 
-A Fase 4 terminou em 2026-12-29, com a ressalva do cenário pesado na 4.4. Próximas: recompilar o jogo inteiro no PC, o que não se faz desde a 2.8, e a 1.5.
+A Fase 4 terminou em 2026-12-29, com a ressalva do cenário pesado na 4.4. O jogo de PC recompilado inteiro da `5309605` dá o mesmo replay da referência nas 4 colunas (405 s de build, pico de 5,6 GB). Próxima: a 1.5, que espera o pacote do P+ 3.2.1 com a pessoa responsável.
 
 Defeito visto e não investigado: com `Frame interpolation` em PREDICT, falha de imagem na tela de resultados quando o Diddy Kong vence (pessoa responsável, 2026-12-29). Ela supõe que aconteça também no PC. Conferir lá antes de tratar como do port.
 
