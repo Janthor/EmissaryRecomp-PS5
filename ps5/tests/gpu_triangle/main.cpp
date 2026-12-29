@@ -2,6 +2,10 @@
 // checks its colours and saves it. The same program runs on the console and on the PC.
 // Meanwhile it plays a tone and logs the gamepads, their buttons (each with a short rumble) and how
 // far the left stick went: the port's sound and pad drivers. Neither changes the result.
+// Of each gamepad it logs what SDL says it is when it comes and, 1 s after the last one came, each
+// one's player and axes. Of a GameCube controller (WiiCompiled.gamecube.raw_axes) also the axes as the
+// controller's bytes, its button numbers down and up, the sticks and triggers that move, and one short
+// rumble nobody has to press for, with what SDL answered.
 //
 // With GPU_TRIANGLE_TRIGGERS set (on the console, a line GPU_TRIANGLE_TRIGGERS=1 in /app0/env.txt),
 // there is no tone, it lasts 90 s or until Options, and it is for choosing the trigger effect: Cross
@@ -18,8 +22,10 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #if defined(__PROSPERO__)
 #include <ps5platform/videoout.h>
 #endif
@@ -72,6 +78,43 @@ const Effect kEffects[] = {
     {"Feedback at 8 strength 8", {1, 8, 8, 0}}, {"off", {0, 0, 0, 0}},
 };
 constexpr int kClick = 31150;  // above it the runtime counts L or R (aurora's pad.cpp)
+
+bool raw_axes(SDL_Joystick* joystick) {
+    return SDL_GetBooleanProperty(SDL_GetJoystickProperties(joystick), "WiiCompiled.gamecube.raw_axes", false);
+}
+
+void log_added(SDL_Gamepad* pad) {
+    SDL_Joystick* joystick = SDL_GetGamepadJoystick(pad);
+    std::printf("gpu_triangle: joystick %u: %s, %04x:%04x, type %s, %d axes, %d buttons, raw_axes %d, rumble %d\n",
+                SDL_GetJoystickID(joystick), SDL_GetJoystickName(joystick), SDL_GetJoystickVendor(joystick),
+                SDL_GetJoystickProduct(joystick), SDL_GetGamepadStringForType(SDL_GetGamepadType(pad)),
+                SDL_GetNumJoystickAxes(joystick), SDL_GetNumJoystickButtons(joystick), raw_axes(joystick),
+                SDL_GetBooleanProperty(SDL_GetGamepadProperties(pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false));
+}
+
+// Every gamepad's player and axes now; with RUMBLE, a pulse on each GameCube controller
+void log_pads(bool rumble) {
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    std::printf("gpu_triangle: %d gamepads\n", count);
+    for (int i = 0; i < count; ++i) {
+        SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[i]);
+        if (!pad) continue;
+        SDL_Joystick* joystick = SDL_GetGamepadJoystick(pad);
+        std::printf("gpu_triangle: joystick %u (%s): player %d, axes", ids[i], SDL_GetGamepadName(pad),
+                    SDL_GetGamepadPlayerIndex(pad) + 1);
+        for (int axis = 0; axis < SDL_GetNumJoystickAxes(joystick); ++axis) {
+            const int value = SDL_GetJoystickAxis(joystick, axis);
+            std::printf(" %d", raw_axes(joystick) ? value / 256 + 128 : value);
+        }
+        std::printf(raw_axes(joystick) ? " (bytes)\n" : "\n");
+        if (rumble && raw_axes(joystick)) {
+            const bool accepted = SDL_RumbleGamepad(pad, 0x8000, 0x8000, 300);
+            std::printf("gpu_triangle: joystick %u: rumble %s\n", ids[i], accepted ? "accepted" : SDL_GetError());
+        }
+    }
+    SDL_free(ids);
+}
 
 bool pixel_is(SDL_Surface* frame, int x, int y, int red, int green, int blue) {
     Uint8 r, g, b;
@@ -146,6 +189,7 @@ int main(int argc, char** argv) {
     const int wanted = asked > 0 ? asked : length ? std::atoi(length) : 0;
     const int seconds = wanted > 0 ? wanted : triggers ? 90 : 15;
     SDL_SetLogPriorities(SDL_LOG_PRIORITY_INFO);
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE_RUMBLE_BRAKE, "1");  // as aurora does (window.cpp)
 #if defined(__PROSPERO__)
     CHECK(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5"));
 #endif
@@ -225,6 +269,8 @@ int main(int argc, char** argv) {
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) std::printf("gpu_triangle: no gamepads: %s\n", SDL_GetError());
     Uint32 phase = 0;
     int stick_min = 0, stick_max = 0;
+    Uint64 next_log = 0;
+    std::map<SDL_JoystickID, std::array<int, 6>> moved;  // a GameCube controller's axes, as last logged
 
 #if defined(__PROSPERO__)
     // The claim made the surface, so VideoOut is open and in its mode, and nothing was flipped yet
@@ -247,9 +293,32 @@ int main(int argc, char** argv) {
                 SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which);
                 std::printf("gpu_triangle: gamepad %u added: %s, player %d\n", event.gdevice.which,
                             SDL_GetGamepadName(pad), SDL_GetGamepadPlayerIndex(pad) + 1);
+                if (pad) log_added(pad);
+                next_log = SDL_GetTicksNS() + SDL_NS_PER_SECOND;
                 if (triggers) choose(event.gdevice.which);
             } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
                 std::printf("gpu_triangle: gamepad %u removed\n", event.gdevice.which);
+                SDL_CloseGamepad(SDL_GetGamepadFromID(event.gdevice.which));
+                moved.erase(event.gdevice.which);
+                next_log = SDL_GetTicksNS() + SDL_NS_PER_SECOND;
+            } else if (event.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN || event.type == SDL_EVENT_JOYSTICK_BUTTON_UP) {
+                SDL_Joystick* joystick = SDL_GetJoystickFromID(event.jbutton.which);
+                if (joystick && raw_axes(joystick)) {
+                    std::printf("gpu_triangle: joystick %u button %d %s\n", event.jbutton.which, event.jbutton.button,
+                                event.jbutton.down ? "down" : "up");
+                }
+            } else if (event.type == SDL_EVENT_JOYSTICK_AXIS_MOTION) {
+                SDL_Joystick* joystick = SDL_GetJoystickFromID(event.jaxis.which);
+                if (joystick && raw_axes(joystick) && event.jaxis.axis < 6) {
+                    const int byte = event.jaxis.value / 256 + 128;
+                    const auto [last, first] = moved.try_emplace(
+                        event.jaxis.which, std::array<int, 6>{128, 128, 128, 128, 0, 0});
+                    if (SDL_abs(byte - last->second[event.jaxis.axis]) >= 24) {
+                        last->second[event.jaxis.axis] = byte;
+                        std::printf("gpu_triangle: joystick %u axis %d byte %d\n", event.jaxis.which, event.jaxis.axis,
+                                    byte);
+                    }
+                }
             } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                 std::printf("gpu_triangle: gamepad %u button %s\n", event.gbutton.which,
                             SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(event.gbutton.button)));
@@ -277,6 +346,10 @@ int main(int argc, char** argv) {
                 stick_min = SDL_min(stick_min, event.gaxis.value);
                 stick_max = SDL_max(stick_max, event.gaxis.value);
             }
+        }
+        if (next_log && SDL_GetTicksNS() >= next_log) {
+            next_log = 0;
+            log_pads(!triggers);
         }
         // One short rumble for each step of the effect's number
         if (buzzes && SDL_GetTicksNS() >= next_buzz) {
@@ -361,6 +434,7 @@ int main(int argc, char** argv) {
     SDL_WaitThread(timer, nullptr);
 #endif
     std::printf("gpu_triangle: left stick x from %d to %d\n", stick_min, stick_max);
+    log_pads(false);
     SDL_DestroyAudioStream(tone);
 
     SDL_GPUTransferBufferCreateInfo transfer_info{};
