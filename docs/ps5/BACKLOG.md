@@ -72,13 +72,13 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [ ] | 4.4 | Medir 4 personagens: CPU do jogo, GX, GPU e custo da TLS | qa | 4.1 |
 | [ ] | 4.5 | Otimizar o que a 4.4 mostrar | orquestrador decide | 4.4 |
 | [ ] | 4.6 | Replay da 1.4 no PS5 com os mesmos checksums | qa | 1.4, 3.4 |
-| [~] | 4.7 | Gatilhos adaptativos com o clique do GameCube (`planos/4.7-gatilhos.md`), pedido da pessoa responsável. Efeito escolhido e no driver; falta senti-lo no jogo | dev-plataforma | 4.1 |
+| [x] | 4.7 | Gatilhos adaptativos com o clique do GameCube (`planos/4.7-gatilhos.md`), pedido da pessoa responsável. Aprovado no jogo pela pessoa responsável em 2026-12-29 | dev-plataforma | 4.1 |
 | [x] | 4.8 | `build-game.sh` reaproveita a tradução quando nenhuma função nativa mudou. 2026-12-29: mudar uma função comum de `vi.cpp` leva 78 s, sem `dotnet`; a tradução inteira fica em 5,0 GB | dev-plataforma | 2.9 |
-| [~] | 4.9 | Atraso do controle, pedido da pessoa responsável (`planos/4.9-atraso.md`). 2026-12-29: de até 150 ms crescentes para 14,7 ms fixos entre o quadro pronto e a tela, em 3x. Falta a pessoa sentir | dev-plataforma | 4.8 |
+| [x] | 4.9 | Atraso do controle, pedido da pessoa responsável (`planos/4.9-atraso.md`). 2026-12-29: de até 150 ms crescentes para 14,7 ms fixos entre o quadro pronto e a tela, em 3x. Aprovado pela pessoa responsável | dev-plataforma | 4.8 |
 | [~] | 4.10 | Saída acima de 1080p, 120 Hz e VRR, pedido da pessoa responsável (`planos/4.10-120hz-vrr.md`) | dev-graficos | 4.4, 4.9 |
-| [~] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`) | dev-plataforma | 4.7, 4.8, 4.10 |
+| [~] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`). Menu e save state aprovados no console em 2026-12-29; faltam as opções de tela | dev-plataforma | 4.7, 4.8, 4.10 |
 
-Ordem: a pessoa joga com a 4.7, a 4.9 e a 4.11 juntas; depois o título de teste da 4.10 no console. O ctest do PC devido pela 2.9 roda junto com o da 4.9.
+Ordem: o título de teste da 4.10 no console; depois o passo 3 dela no jogo, com as opções de tela da 4.11. O ctest do PC devido pela 2.9 roda junto com o da 4.9.
 
 Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, com `userdata` nova, o mesmo `Config.toml` e o mesmo `setting.txt`. O DualSense não pode alimentar a porta 1. O relógio do roteiro começa quando o cartão de abertura sai: se a diferença aparecer já nos menus, conferir isso primeiro.
 
