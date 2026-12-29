@@ -23,7 +23,7 @@ Saída: uma partida completa no PC, vanilla e P+ com code variants.
 | [x] | 1.2 | Build vanilla no PC, medindo tempo, RAM e tamanho do ELF | qa | 1.1 | `toolchain.md` seção 4 tem os números. 2026-12-28 |
 | [x] | 1.3 | Partida completa no PC | responsável + qa | 1.2 | Partida termina e o log não tem erro novo. 2026-12-28: uma luta do Classic, da seleção ao resultado, a 60 fps; a pessoa responsável não viu defeito |
 | [x] | 1.4 | Gravar um replay vanilla com checksum por frame | qa | 1.3 | Duas execuções no PC dão os mesmos checksums. 2026-12-29: 3 iguais em 9838 retraces (`toolchain.md`, seção 4) |
-| [~] | 1.5 | Spec de code variants do P+ 3.2.1 e build com ela (`planos/1.5-pplus.md`) | dev-plataforma | 1.2 | Instruções interpretadas por frame caem como em `docs/performance.md` |
+| [x] | 1.5 | Spec de code variants do P+ 3.2.1 e build com ela (`planos/1.5-pplus.md`) | dev-plataforma | 1.2 | Instruções interpretadas por frame caem como em `docs/performance.md`. 2026-12-29: de 201,8 mil para 8,6 mil por quadro (96%), com os mesmos hashes |
 
 ## Fase 2: boot sem vídeo
 
@@ -78,7 +78,7 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [x] | 4.10 | Saída acima de 1080p, 120 Hz e VRR, pedido da pessoa responsável (`planos/4.10-120hz-vrr.md`). 2026-12-29: Brawl a 120 quadros por segundo com VRR, movimento e atraso aprovados pela pessoa responsável. 1440p e 4K a 120 e 1080p a 60 também abrem. Padrão: 60 FPS e tela de 60 Hz | dev-graficos | 4.4, 4.9 |
 | [x] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`). Menu e save state aprovados no console em 2026-12-29, e as opções de tela aparecem na aba Graphics | dev-plataforma | 4.7, 4.8, 4.10 |
 
-A Fase 4 terminou em 2026-12-29, com a ressalva do cenário pesado na 4.4. O jogo de PC recompilado inteiro da `5309605` dá o mesmo replay da referência nas 4 colunas (405 s de build, pico de 5,6 GB). Em andamento: a 1.5. A pessoa responsável autorizou baixar o P+.
+A Fase 4 terminou em 2026-12-29, com a ressalva do cenário pesado na 4.4. O jogo de PC recompilado inteiro da `5309605` dá o mesmo replay da referência nas 4 colunas (405 s de build, pico de 5,6 GB). Em andamento: 5.1 a 5.3, numa rodada só.
 
 Defeito visto e não investigado: com `Frame interpolation` em PREDICT, falha de imagem na tela de resultados quando o Diddy Kong vence (pessoa responsável, 2026-12-29). Ela supõe que aconteça também no PC. Conferir lá antes de tratar como do port.
 
@@ -88,7 +88,7 @@ Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, 
 
 Saída: partida de P+ a 60 fps, sem divergência de checksum contra o replay.
 
-- [ ] 5.1 SD virtual em `/app0/userdata`
+- [~] 5.1 SD virtual em `/app0/userdata`
 - [ ] 5.2 P+ 3.2.1 com code variants
 - [ ] 5.3 Medida e checksum contra o PC
 
