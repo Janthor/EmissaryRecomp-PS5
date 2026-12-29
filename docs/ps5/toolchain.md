@@ -118,6 +118,58 @@ Medido em 2026-12-29: três execuções iguais em todas as colunas, em 9838 retr
 - No PC, qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo. No build do PS5, não (seção 5).
 - O upstream não ligava sem o core do Brawl Online, que é o padrão (`--brawl-online=off`): 42 símbolos indefinidos, com GNU ld e com lld. Corrigido em `brawl_online_core.cpp`, com respostas vazias quando `MKW_BRAWL_ONLINE_CORE` não existe. O build com o core só passou por checagem de sintaxe.
 
+### Project+ 3.2.1 no PC
+
+Pacote `Project+.v3.2.1.Wii.Lite.zip` do GitHub do projeto, 1.561.917.280 bytes, SHA-256 `1691cc998b1244604e9ff3b0d82ac07111d6e388ffcc618e58d788b7be5012df`. Só a pasta `Project+` de dentro dele é usada, em `<raiz>/ref/pplus/`, fora do git, como a spec e os dumps.
+
+O cartão é montado uma vez e reaproveitado: montá-lo grava a hora atual nas entradas, que chega à memória do jogo. Sem isto, duas rodadas iguais divergem no checksum do jogo na seleção de personagem.
+
+```sh
+cd <raiz>/ref/pplus            # extract/Project+ já extraído
+mkdir -p seed/SD runs && cp -a extract/Project+ seed/SD/
+cd runs
+run() {  # run <nome> <roteiro> <executável>
+  REPLAY_USERDATA=$PWD/../seed REPLAY_SCRIPT="$2" BRAWL_UNTHROTTLED=1 \
+    <raiz>/EmissaryRecomp/ps5/tests/replay.sh "$3" <disco.rvz> "$1.hashes"
+}
+run mk '0:IDLE:1000000;30:EXIT' <executável> && cp -a mk.d/UserData/Cache ../seed/
+```
+
+Roteiro da luta (Mario contra CPU aleatória, estágio aleatório, 60 s; o P+ abre direto na seleção de personagem):
+
+```sh
+roteiro="0:IDLE:1000000;scStrap*120:A;scBoot*60:A"
+roteiro+=";scSelctCharacter+200:SRIGHT:15;scSelctCharacter+240:A;scSelctCharacter+340:SLEFT:15;scSelctCharacter+360:SUP:32"
+roteiro+=";scSelctCharacter+420:A;scSelctCharacter+540:START;scSelStage+120:A"
+roteiro+=";scMelee*211:SRIGHT:50;scMelee*307:SLEFT:50;scMelee*37:A;scMelee*131:B;scMelee*173:X:12"
+roteiro+=";scMelee*263:SDOWN+B;scMelee*199:SRIGHT+A;scMelee*149:R:20;scMelee*331:Z"
+roteiro+=";scMelee+900:SHOT;scMelee+2000:SHOT;scMelee+3400:SHOT;scMelee+3700:EXIT"
+```
+
+`BRAWL_JIT=0` desliga o JIT, e `BRAWL_PATCH_STATS=<arquivo>` grava uma linha por quadro (a 1ª coluna são chamadas a variants, a 2ª chamadas ao interpretador, a 8ª instruções interpretadas).
+
+A spec sai de uma rodada dessa luta com os dumps do primeiro quadro de `scMelee`; o `<wiicompiled>` é o de uma tradução já feita, `<build>/source/wiicompiled`:
+
+```sh
+mkdir -p ../spec
+BRAWL_DUMP_ON_SCENE="scMelee:80001800-80003000,80550000-80566000,80566000-80580000,80004000-80406500,80673F00-80B85000,81050000-81070000:$PWD/../spec/dump" \
+  run cap "$roteiro" <executável>
+python3 <raiz>/EmissaryRecomp/wiicompiled/projects/brawl/tools/gen_variant_spec.py <wiicompiled> \
+  $PWD/../spec/dump $PWD/../spec/out --patched-log $PWD/cap.log
+cd <raiz>/EmissaryRecomp && DOTNET_gcServer=0 DOTNET_gcConcurrent=0 cmake -DDISC=<disco.rvz> -DJOBS=3 -DBUILD_DIR=$PWD/build/pc-game-pplus \
+  -DCODE_VARIANTS=<raiz>/ref/pplus/spec/out/spec.txt -P build.cmake
+```
+
+Medido em 2026-12-29: 1190 variants traduzidas e 20 deixadas ao interpretador; 524 s com 3 jobs, pico de 5,95 GB no cgroup; `.text` de 139,1 para 148,2 MB e `.rodata` de 30,1 para 31,3 MB. Na luta, por quadro (média dos últimos 3400):
+
+| Build | Instruções interpretadas | Chamadas ao interpretador | `game` ms |
+|---|---:|---:|---:|
+| sem spec, com JIT | 201,8 mil | 1518 | 7,15 |
+| sem spec, `BRAWL_JIT=0` | 201,8 mil | 1518 | 6,98 |
+| com spec, `BRAWL_JIT=0` | 8,6 mil | 19 | 6,22 |
+
+Os três deram os mesmos hashes nas quatro colunas em 4983 retraces. O tempo é de uma rodada só de cada, sem limite de quadros, com o PC em uso. Sem mod no cartão, o build com a spec repetiu a MEM2 e o checksum do jogo do replay vanilla nas duas rodadas. A MEM1 foi igual numa e diferiu num único retrace na outra (9494, `scVsResult`), sem se repetir com dump.
+
 ## 5. Build para PS5
 
 ### Revisões usadas
