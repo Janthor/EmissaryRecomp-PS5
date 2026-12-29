@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "boot.h"
 
@@ -41,6 +42,7 @@ int __real_fputc(int c, FILE *stream);
 int __real_putc(int c, FILE *stream);
 size_t __real_fwrite(const void *data, size_t size, size_t count, FILE *stream);
 void __real_perror(const char *text);
+ssize_t __real_write(int fd, const void *data, size_t size);
 int __real_main(int argc, char **argv);
 
 static int
@@ -59,7 +61,8 @@ static void
 log_append(const char *text, size_t length)
 {
    while (length) {
-      const ssize_t written = write(log_file, text, length);
+      /* not the wrapper below: a log file on descriptor 1 or 2 would recurse */
+      const ssize_t written = __real_write(log_file, text, length);
       if (written <= 0)
          return;
       text += written;
@@ -227,6 +230,16 @@ __wrap_perror(const char *text)
       console_printf("%s: %s\n", text, strerror(error));
    else
       console_printf("%s\n", strerror(error));
+}
+
+/* The runtime's fatal reports and its fault handler write straight to descriptor 2 */
+ssize_t
+__wrap_write(int fd, const void *data, size_t size)
+{
+   if (fd != 1 && fd != 2)
+      return __real_write(fd, data, size);
+   emit(data, size);
+   return (ssize_t)size;
 }
 
 /* The kernel applies no file mode mask, but a title's folders are not the FTP server's until chmod */

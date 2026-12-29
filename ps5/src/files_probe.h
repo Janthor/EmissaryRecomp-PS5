@@ -53,6 +53,13 @@ inline std::string ProbeFiles(const std::filesystem::path& folder) {
     step("write and read", [&](std::error_code&) {
         return write(a, "first") && holds(a, "first") && write(sub / "d", "d");
     });
+    // gx.cpp and settings_overlay.cpp ask for files by name alone, with no error_code: a title's libc
+    // answers that EINVAL (src/shims.c), and exists then throws
+    step("exists, relative and missing", [](std::error_code&) { return !fs::exists("no-such-file.txt"); });
+    step("fopen, relative", [&](std::error_code& ec) {
+        std::FILE* const file = std::fopen(a.lexically_relative(fs::current_path(ec)).c_str(), "rb");
+        return file && std::fclose(file) == 0;
+    });
     step("rename to a new name", [&](std::error_code& ec) {
         fs::rename(a, b, ec);
         return holds(b, "first");

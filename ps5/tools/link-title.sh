@@ -74,9 +74,16 @@ radv_link_flags+=(--version-script "$link/shims.map")
 for name in "${shims[@]}"; do radv_link_flags+=("--defsym=$name=ps5dl_$name"); done
 # src/console.c, which the caller links: what writes to standard output or error goes to klog and
 # the log file, and main starts with its checks
-for name in printf vprintf fprintf vfprintf puts fputs putchar putc fputc fwrite perror main; do
+for name in printf vprintf fprintf vfprintf puts fputs putchar putc fputc fwrite perror write main; do
     radv_link_flags+=("--wrap=$name")
 done
+# src/shims.c stands in front of each libc function it has a __wrap_ for: sysconf, and those that
+# take a path, which a title's libc does not read when it is relative
+mapfile -t wraps < <("$sdk/bin/llvm-nm" --defined-only "$link/shims.o" | sed -n 's/.* T __wrap_//p')
+for name in "${wraps[@]}"; do radv_link_flags+=("--wrap=$name"); done
+# A weak name nobody defines (the runtime's translations that only other builds have, the profiler's
+# hook) is null, as on the PC. As an import, the title converter would refuse it: no module exports it.
+radv_link_flags+=(-z nodynamic-undefined-weak)
 
 elf=$link/title.elf
 "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \

@@ -1,9 +1,10 @@
 /*
- * libc names no module a title loads exports.
+ * libc names no module a title loads exports, and libc functions that answer a title wrongly.
  *
  * The SDK's stubs let these link, but the import is null at run time and its
  * first call jumps to address 0. tools/link-title.sh binds each name to its
- * ps5dl_ answer here: every ps5dl_ function in this file is bound.
+ * ps5dl_ answer here: every ps5dl_ function in this file is bound, and every __wrap_ function
+ * stands in front of the libc function it names.
  *
  * From PS5_WindWakerHD's ps5/src/shims.c. Copyright (C) 2026 Mihawk
  * SPDX-License-Identifier: MIT
@@ -11,6 +12,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /* Nothing a title writes to is a terminal: its output goes to klog. */
 int
@@ -132,6 +134,23 @@ ps5dl_getcwd(char *buffer, size_t size)
    if (buffer)
       memcpy(buffer, folder, sizeof folder);
    return buffer;
+}
+
+/* The console's sysconf counts 16 CPUs and a title gets 13: hardware_concurrency (libc++) and SDL ask.
+ * The platform's answer asks sysconf itself for what it does not know, so that call goes through. */
+long ps5_sysconf(int name);
+long __real_sysconf(int name);
+
+long
+__wrap_sysconf(int name)
+{
+   static _Thread_local char asking;
+   if ((name != _SC_NPROCESSORS_CONF && name != _SC_NPROCESSORS_ONLN) || asking)
+      return __real_sysconf(name);
+   asking = 1;
+   const long cpus = ps5_sysconf(name);
+   asking = 0;
+   return cpus;
 }
 
 /* lstat does not work for a title (anything but a missing file's ENOENT made
@@ -271,4 +290,81 @@ ps5dl_clock_gettime(int clock, struct timespec *out)
    out->tv_sec = (time_t)(ns / 1000000000ull);
    out->tv_nsec = (long)(ns % 1000000000ull);
    return 0;
+}
+
+/* ------------------------------------------------------------------ relative paths
+ * A title's libc takes no relative path (stat answers EINVAL, so std::filesystem::exists throws,
+ * and fopen does not open), yet getcwd above says /app0: every path handed to libc is read from
+ * there. The platform's opendir, access, statvfs and *at functions end in these. chdir is not one
+ * of them: nothing calls it, and it is untried on the console. */
+#include <fcntl.h>
+#include <stdarg.h>
+#include <sys/types.h>
+
+/* PATH, or /app0/PATH built in BUFFER when it is relative; NULL with ENAMETOOLONG when that does
+ * not fit. An empty path stays empty, for libc's ENOENT. */
+const char *
+ps5_title_path(const char *path, char *buffer, size_t size)
+{
+   if (!path || !*path || *path == '/')
+      return path;
+   if ((size_t)snprintf(buffer, size, "/app0/%s", path) >= size) {
+      errno = ENAMETOOLONG;
+      return NULL;
+   }
+   return buffer;
+}
+
+/* FreeBSD's PATH_MAX */
+#define TITLE_PATH(full, path, fail)                                                        \
+   char full##_buffer[1024];                                                                \
+   const char *const full = ps5_title_path(path, full##_buffer, sizeof full##_buffer);      \
+   if (!full && (path))                                                                     \
+   return fail
+
+#define PATH_WRAP(result, fail, name, parameters, arguments) \
+   result __real_##name parameters;                          \
+   result __wrap_##name parameters                           \
+   {                                                         \
+      TITLE_PATH(full, path, fail);                          \
+      return __real_##name arguments;                        \
+   }
+
+PATH_WRAP(int, -1, stat, (const char *path, struct stat *out), (full, out))
+PATH_WRAP(FILE *, NULL, fopen, (const char *path, const char *mode), (full, mode))
+PATH_WRAP(int, -1, mkdir, (const char *path, mode_t mode), (full, mode))
+PATH_WRAP(int, -1, chmod, (const char *path, mode_t mode), (full, mode))
+PATH_WRAP(int, -1, unlink, (const char *path), (full))
+PATH_WRAP(int, -1, rmdir, (const char *path), (full))
+PATH_WRAP(int, -1, remove, (const char *path), (full))
+PATH_WRAP(int, -1, truncate, (const char *path, off_t length), (full, length))
+PATH_WRAP(int, -1, utime, (const char *path, const void *times), (full, times))
+PATH_WRAP(int, -1, utimes, (const char *path, const void *times), (full, times))
+/* std::filesystem::canonical */
+PATH_WRAP(char *, NULL, realpath, (const char *path, char *resolved), (full, resolved))
+
+int __real_rename(const char *from, const char *to);
+
+int
+__wrap_rename(const char *from, const char *to)
+{
+   TITLE_PATH(full_from, from, -1);
+   TITLE_PATH(full_to, to, -1);
+   return __real_rename(full_from, full_to);
+}
+
+int __real_open(const char *path, int flags, ...);
+
+int
+__wrap_open(const char *path, int flags, ...)
+{
+   int mode = 0;
+   if (flags & O_CREAT) {
+      va_list arguments;
+      va_start(arguments, flags);
+      mode = va_arg(arguments, int);
+      va_end(arguments);
+   }
+   TITLE_PATH(full, path, -1);
+   return __real_open(full, flags, mode);
 }

@@ -6,8 +6,106 @@
 #include "ps5_disc.h"
 #include "runtime_config.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <filesystem>
+
+#include <fcntl.h>
+#include <unistd.h>
+
+extern "C" int sceKernelDebugOutText(int channel, const char* text);
+
+namespace {
+
+// Microseconds per call of what one NANDWrite does (task 2.8): its trace line to klog, the same line
+// appended to the log file, and 512 bytes of the save with fwrite, with and without fflush; the file
+// ones on a new file and on one of 8 MiB. 7 cases of 3 s at most each.
+void MeasureWrites() {
+    using Clock = std::chrono::steady_clock;
+    static const char zeros[1 << 20] = {};
+    char line[81];
+    std::memset(line, '.', 79);
+    line[79] = '\n';
+    line[80] = 0;
+
+    const auto measure = [](const char* what, const char* size, auto&& call) {
+        const auto start = Clock::now();
+        auto now = start;
+        int calls = 0;
+        bool ok = true;
+        while (ok && calls < 500 && now - start < std::chrono::seconds(3)) {
+            ok = call();
+            ++calls;
+            now = Clock::now();
+        }
+        std::printf("proof: write: %s, %s: %.1f us/call, %d calls%s\n", what, size,
+                    std::chrono::duration<double, std::micro>(now - start).count() / calls, calls,
+                    ok ? "" : ", FAILED");
+    };
+    measure("klog 80 bytes", "no file", [&] { return sceKernelDebugOutText(0, line) >= 0; });
+
+    const char* const big = "/app0/userdata/measure-8MiB";
+    const char* const empty = "/app0/userdata/measure-empty";
+    const auto create = [](const char* path, int mebibytes) {
+        std::FILE* const file = std::fopen(path, "wb");
+        bool ok = file != nullptr;
+        for (int i = 0; ok && i < mebibytes; ++i) {
+            ok = std::fwrite(zeros, 1, sizeof zeros, file) == sizeof zeros;
+        }
+        if (file) {
+            ok = std::fclose(file) == 0 && ok;
+        }
+        if (!ok) {
+            std::printf("proof: write: cannot create %s\n", path);
+        }
+        return ok;
+    };
+    const auto start = Clock::now();
+    if (!create(big, 8)) {
+        return;
+    }
+    std::printf("proof: write: 8 MiB filled in %.0f ms\n",
+                std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+
+    const struct {
+        const char* path;
+        const char* size;
+    } files[] = {{empty, "empty"}, {big, "8 MiB"}};
+    for (const auto& target : files) {
+        if (target.path == empty && !create(empty, 0)) {
+            continue;
+        }
+        const int fd = open(target.path, O_WRONLY | O_APPEND);
+        if (fd >= 0) {
+            measure("write 80 bytes O_APPEND", target.size, [&] { return write(fd, line, 80) == 80; });
+            close(fd);
+        }
+        for (const bool flush : {true, false}) {
+            // A new empty file for each; the 8 MiB one has grown by 296 KiB at most since it was filled
+            if (target.path == empty) {
+                create(empty, 0);
+            }
+            std::FILE* const file = std::fopen(target.path, "r+b");
+            if (!file || std::fseek(file, 0, SEEK_END) != 0) {
+                std::printf("proof: write: cannot open %s\n", target.path);
+            } else {
+                measure(flush ? "fwrite 512 bytes and fflush" : "fwrite 512 bytes", target.size, [&] {
+                    return std::fwrite(zeros, 1, 512, file) == 512 && (!flush || std::fflush(file) == 0);
+                });
+            }
+            if (file) {
+                std::fclose(file);
+            }
+        }
+    }
+    std::error_code ec;
+    std::filesystem::remove(empty, ec);
+    std::filesystem::remove(big, ec);
+}
+
+}  // namespace
 
 int main() {
     const auto say = [](const char* what, const std::filesystem::path& path) {
@@ -44,6 +142,7 @@ int main() {
     const auto current = std::filesystem::current_path(ec);
     std::printf("proof: current path %s\n", ec ? ec.message().c_str() : current.string().c_str());
     Ps5::ProbeFiles("/app0/userdata/proof");
+    MeasureWrites();
     std::printf("proof: done\n");
     return 0;
 }

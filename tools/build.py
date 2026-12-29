@@ -72,6 +72,8 @@ def main():
                              'only the code the build translates is extracted (into the build directory); the game '
                              'reads the rest from the image, which has to stay where it is')
     parser.add_argument('--build-dir', type=Path, default=ROOT / 'build')
+    parser.add_argument('--translate-only', action='store_true',
+                        help="stop after the translation, in <build>/source: for another target's native build")
     parser.add_argument('--cmake', required=True)
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--native-arg', action='append', default=[],
@@ -353,6 +355,9 @@ def build_game(args, game, build):
             '--native-source-dir', 'runtime/src', '--out', 'generated/build_shards', '--base-shards', '600',
             *(['--code-variants', 'generated/code_variants'] if variants else []), cwd=wc)
         translated_stamp.write_text(translation_key)
+    if args.translate_only:
+        print(f'Translated: {wc / "generated"}', flush=True)
+        return
     compilers = f'{shutil.which("clang")}\n{shutil.which("clang++")}'
     compilers_stamp = build / 'native-compilers.txt'
     if compilers_stamp.exists() and compilers_stamp.read_text() != compilers:
