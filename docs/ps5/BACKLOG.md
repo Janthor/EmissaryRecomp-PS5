@@ -89,7 +89,7 @@ Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, 
 Saída: partida de P+ a 60 fps, sem divergência de checksum contra o replay.
 
 - [~] 5.1 SD virtual em `/app0/userdata`
-- [ ] 5.2 P+ 3.2.1 com code variants
+- [ ] 5.2 P+ 3.2.1 com code variants (suspensa: só se o interpretador não bastar para o rollback, 6.4)
 - [ ] 5.3 Medida e checksum contra o PC
 
 ## Fase 6: online
@@ -99,7 +99,7 @@ Saída: 10 partidas PS5 contra PC sem dessincronizar.
 - [ ] 6.1 `net_socket.cpp` no PS5: UDP, resolução de nomes, IP local, broadcast
 - [ ] 6.2 Lockstep em LAN
 - [ ] 6.3 Matchmaker sem `popen("curl")`
-- [ ] 6.4 Medir o custo do rollback por distância
+- [~] 6.4 Medir o custo do rollback por distância (`planos/6.4-custo-rollback.md`; adiantada, decide a 5.2)
 - [ ] 6.5 Rollback com o core do Brawl Online
 - [ ] 6.6 Falar com quem mantém o Brawl Online antes de usar os servidores deles
 
