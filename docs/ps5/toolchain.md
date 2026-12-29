@@ -88,6 +88,25 @@ Arquivos de save que faltam no primeiro uso (`autosv0.bin`, `banner.bin`, `colle
 
 Testes automáticos usam uma pasta de usuário separada (`build/qa-pc`), nunca a `build/native/UserData`, que é da pessoa. O processo não pode ser fechado sem ver se ela está jogando.
 
+### Replay com checksum por frame
+
+`ps5/tests/replay.sh` joga sozinho uma luta de 2 minutos (Mario contra CPU, do boot à tela de resultado) com o relógio virtual do runtime e grava, a cada retrace, os hashes da MEM1, da MEM2 e do estado do jogo.
+
+```sh
+mkdir -p <raiz>/EmissaryRecomp/build/replay && cd <raiz>/EmissaryRecomp/build/replay
+../../ps5/tests/replay.sh ../native/WiiCompiled /caminho/do/brawl.rvz saida.hashes   # a pasta saida.d não pode existir
+../../ps5/tests/replay-cmp.py ref.hashes saida.hashes
+```
+
+Medido em 2026-12-29: três execuções iguais em todas as colunas, em 9838 retraces, uma delas com a CPU ocupada por outros processos. Um botão a mais no meio da luta muda o hash no frame seguinte. Cada execução leva cerca de 166 s.
+
+- A referência é `build/replay/ref.hashes`, fora do git (SHA-256 `9cacdd162a950f4adb77649cd149fd6cd9df15852c5c13d38f06c92b731dccd4`). Vale para o executável daquele dia; refaça se ele for recompilado.
+- **128 bytes da MEM1 ficam fora do hash** (`804951c0-80495240`): duas cópias de EFB de 4x4 pixels, do tipo que o runtime descreve como sonda do brilho da lente (`gx_copy.cpp:378`). A GPU as devolve de forma assíncrona. Sem a exclusão, só a MEM1 difere, em 31 retraces, e volta a ficar igual. Um watchpoint num trecho da luta não viu o jogo ler dali; não cobriu a luta inteira.
+- **O número de série do Wii vem do relógio do host** quando a NAND é criada (`nand_settings.h`, `GenerateSerial`) e aparece na MEM1. O script grava um `setting.txt` fixo.
+- Uma NAND nova precisa da pasta `wii_bootstrap` ao lado do executável.
+
+### Recompilar
+
 - Qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo.
 - O upstream não ligava sem o core do Brawl Online, que é o padrão (`--brawl-online=off`): 42 símbolos indefinidos, com GNU ld e com lld. Corrigido em `brawl_online_core.cpp`, com respostas vazias quando `MKW_BRAWL_ONLINE_CORE` não existe. O build com o core só passou por checagem de sintaxe.
 
