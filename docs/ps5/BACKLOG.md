@@ -103,7 +103,7 @@ Saída: 10 partidas PS5 contra PC sem dessincronizar.
 - [ ] 6.2 Lockstep em LAN
 - [ ] 6.3 Matchmaker sem `popen("curl")`
 - [x] 6.4 Medir o custo do rollback por distância (`planos/6.4-custo-rollback.md`): 20,6 ms para voltar 4 quadros no P+, contra 16,7 disponíveis
-- [~] 6.7 Descobrir por que o quadro refeito é 3,6 vezes mais lento no PS5 que no PC, e baixar
+- [~] 6.7 Descobrir por que o quadro refeito é 3,6 vezes mais lento no PS5 que no PC, e baixar (`planos/6.7-velocidade.md`)
 - [ ] 6.5 Rollback com o core do Brawl Online
 - [ ] 6.6 Falar com quem mantém o Brawl Online antes de usar os servidores deles
 
