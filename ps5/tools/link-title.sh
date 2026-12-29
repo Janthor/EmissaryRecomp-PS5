@@ -104,7 +104,7 @@ elf=$link/title.elf
 # An import only these two stubs define links, and is null at run time: its first call jumps to 0
 null_imports=$(comm -23 \
     <("$sdk/bin/llvm-nm" -D --undefined-only "$elf" | awk '$1 == "U" { sub(/@.*/, "", $2); print $2 }' | sort -u) \
-    <(for library in "$sdk"/target/lib/*.so "${stubs[@]}"; do
+    <(for library in "$sdk"/target/lib/*.so "${stubs[@]}" ${PS5_EXTRA_STUBS:+"$PS5_EXTRA_STUBS"}; do
         case ${library##*/} in libkernel_sys.so | libScePosixForWebKit.so) continue ;; esac
         "$sdk/bin/llvm-nm" -D --defined-only "$library" 2> /dev/null | awk '{ print $NF }'
     done | sort -u))
