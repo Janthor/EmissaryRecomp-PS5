@@ -1,8 +1,8 @@
 # Backlog do port PS5
 
-Uma tarefa por branch. Papéis em `.claude/agents/`; regras em `AGENTS.md`. O arquiteto (sessão principal) revisa todo diff.
+Uma tarefa por branch. Papéis em `.claude/agents/`; regras em `AGENTS.md`.
 
-Só o arquiteto edita este arquivo. O ciclo de trabalho está em `AGENTS.md`, "Orquestração".
+Só o orquestrador edita este arquivo. O ciclo de trabalho está em `.claude/agents/orquestrador.md`.
 
 Marcas: `[ ]` a fazer, `[~]` em andamento, `[x]` feito, `[!]` bloqueado. "Dep." é a tarefa que precisa terminar antes.
 
@@ -19,8 +19,8 @@ Saída: uma partida completa no PC, vanilla e P+ com code variants.
 
 | | ID | Tarefa | Papel | Dep. | Pronto quando |
 |---|---|---|---|---|---|
-| [!] | 1.1 | Fornecer dump RSBE01 rev 1 ou 2 | responsável | | A imagem está no PC, fora do git |
-| [ ] | 1.2 | Build vanilla no PC, medindo tempo, RAM e tamanho do ELF | qa | 1.1 | `toolchain.md` seção 4 tem os números |
+| [x] | 1.1 | Fornecer dump RSBE01 rev 1 ou 2 | responsável | | A imagem está no PC, fora do git |
+| [~] | 1.2 | Build vanilla no PC, medindo tempo, RAM e tamanho do ELF | qa | 1.1 | `toolchain.md` seção 4 tem os números |
 | [ ] | 1.3 | Partida completa no PC | responsável + qa | 1.2 | Partida termina e o log não tem erro novo |
 | [ ] | 1.4 | Gravar um replay vanilla com checksum por frame | qa | 1.3 | Duas execuções no PC dão os mesmos checksums |
 | [ ] | 1.5 | Spec de code variants do P+ 3.2.1 e build com ela | dev-plataforma | 1.2 | Instruções interpretadas por frame caem como em `docs/performance.md` |
@@ -33,9 +33,9 @@ As tarefas 2.1 a 2.5 não dependem do dump e podem começar já.
 
 | | ID | Tarefa | Papel | Dep. | Pronto quando |
 |---|---|---|---|---|---|
-| [ ] | 2.1 | `ps5/tools/setup.sh`: revisões fixas, zlib com espelho, `compiler-rt` sem AVX-512 | dev-plataforma | | Monta tudo do zero em pasta vazia |
-| [ ] | 2.2 | `ps5/tools/check-elf.sh`: recusar AVX-512 fora do BLAKE3 | dev-plataforma | | Reprova o ELF ruim e aprova o bom |
-| [ ] | 2.3 | Teste de fibras: título mínimo com o libco do runtime | dev-plataforma, qa | 2.1 | Um milhão de trocas no 14.42, ou plano B aplicado |
+| [~] | 2.1 | `ps5/tools/setup.sh`: revisões fixas, zlib com espelho, `compiler-rt` sem AVX-512 | dev-plataforma | | Monta tudo do zero em pasta vazia |
+| [~] | 2.2 | `ps5/tools/check-elf.sh`: recusar AVX-512 fora do BLAKE3 | dev-plataforma | | Reprova o ELF ruim e aprova o bom |
+| [~] | 2.3 | Teste de fibras: título mínimo com o libco do runtime | dev-plataforma, qa | 2.1 | Um milhão de trocas no 14.42, ou plano B aplicado |
 | [ ] | 2.4 | Teste de memória: `mkw_lean_window_tests` sobre `ps5_shm` e `ps5_vrange` | dev-plataforma, qa | 2.1 | Passa no 14.42, espelhos da MEM1 compartilhados |
 | [ ] | 2.5 | `MKW_PLATFORM_PS5` no CMake; runtime e Aurora compilam sem o jogo | dev-plataforma | 2.1 | `ninja` termina; testes do PC sem falha nova |
 | [ ] | 2.6 | Cola `ps5/src`: startup, caminhos em `/app0`, log no klog e em arquivo, `env.txt` | dev-plataforma | 2.5 | Título sobe e escreve o log |
@@ -65,7 +65,7 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [ ] | 4.2 | Driver SDL de áudio | dev-plataforma | 2.6 |
 | [ ] | 4.3 | Saves: gravar, fechar, reabrir | dev-plataforma | 3.4 |
 | [ ] | 4.4 | Medir 4 personagens: CPU do jogo, GX, GPU e custo da TLS | qa | 4.1 |
-| [ ] | 4.5 | Otimizar o que a 4.4 mostrar | arquiteto decide | 4.4 |
+| [ ] | 4.5 | Otimizar o que a 4.4 mostrar | orquestrador decide | 4.4 |
 | [ ] | 4.6 | Replay da 1.4 no PS5 com os mesmos checksums | qa | 1.4, 3.4 |
 
 ## Fase 5: mods

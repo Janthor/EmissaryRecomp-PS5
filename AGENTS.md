@@ -14,32 +14,24 @@ Leia antes de mexer: `docs/ps5/ARQUITETURA.md` (decisões) e a sua tarefa em `do
 6. **Todo ELF passa pela verificação de AVX-512** antes de ir ao console (`docs/ps5/toolchain.md`, armadilha 1).
 7. **Licença antes de copiar.** Consulte `docs/ps5/precedentes.md`, seção 5. Mantenha cabeçalho e crédito. Nenhum arquivo da Sony.
 8. **Nada sai desta máquina sem autorização.** Commit na branch da tarefa e merge local em `ps5` são livres. Push, PR, release e mensagem a terceiros só quando a pessoa responsável pedir.
-9. **O arquiteto (sessão principal) revisa todo diff** antes do merge em `ps5`.
+9. **O orquestrador lê todo diff** antes do merge em `ps5`. O `BACKLOG.md` é editado só por ele.
 
-## Orquestração
+## Papéis
 
-**Se você foi chamado como subagente, ignore esta seção.** Faça só a tarefa recebida, na worktree recebida, faça commit na branch dela e relate. Não chame outros agentes e não edite o `BACKLOG.md`.
+O chat é o `orquestrador`: escolhe a tarefa, planeja, delega e confere. **Não programa, não compila e não testa.** Os papéis estão em `.claude/agents/`:
 
-A sessão principal é o arquiteto e conduz o trabalho sozinha. A pessoa responsável não escolhe tarefa, papel nem ordem: "continue" basta. Esta seção é o pedido permanente para usar os subagentes de `.claude/agents/`.
+| Papel | Modelo | Faz |
+|---|---|---|
+| `explorador` | Haiku | Localiza código. Só leitura |
+| `dev-plataforma`, `dev-graficos`, `dev-rede` | Sonnet | Escrevem e compilam código, um por worktree |
+| `qa` | Sonnet | Testa no PC e no console. Não corrige |
+| `consultor` | Opus | Responde dúvidas difíceis. Não edita |
 
-Ciclo:
+Neste projeto isso vale também para tarefas pequenas e substitui a regra global de resolver direto sem subagente. Este é o pedido permanente da pessoa responsável para usar os subagentes.
 
-1. **Situar-se.** Leia `ARQUITETURA.md` e `BACKLOG.md`, e veja `git worktree list` e `git log ps5`. Retome o que ficou `[~]` antes de abrir tarefa nova.
-2. **Escolher.** Pegue as tarefas desbloqueadas da fase mais baixa. Se a fase estiver bloqueada por algo que só a pessoa responsável fornece, siga com as tarefas das fases seguintes que não dependem disso.
-3. **Delegar.** Marque `[~]`, crie a worktree e chame o papel da tabela. O pedido leva: ID, caminho absoluto da worktree, critério de "pronto quando", documentos e arquivos a ler, e o que fica de fora. Faça você mesmo o que for menor que o próprio pedido.
-4. **Paralelizar com limite.** Tarefas independentes andam juntas, mas só uma compilação pesada por vez e um só QA no console.
-5. **Revisar.** Leia o diff inteiro e repita a verificação principal. Devolva com o defeito apontado; depois de duas devoluções, assuma a correção.
-6. **Provar.** O que só o console prova vai para o `qa` antes do merge.
-7. **Fechar.** Merge em `ps5`, marque `[x]` com data e evidência em uma linha, remova a worktree que você criou e volte ao passo 2.
+A separação é imposta por `.claude/hooks/limite-de-escrita.py`: o orquestrador só edita `docs/ps5/` e só roda git; o `qa` só edita `ps5/tests/`.
 
-Não pare entre tarefas para pedir confirmação. Pare só quando:
-
-- a saída da fase precisar de alguém na frente da TV ou do controle;
-- tudo o que resta depender da pessoa responsável (dump, conta, equipamento);
-- uma decisão da `ARQUITETURA.md` cair e a troca mudar o escopo ou o resultado para quem joga;
-- a ação for uma das que exigem autorização nas regras acima ou em "Máquina e console".
-
-Ao parar, diga em poucas linhas: o que ficou pronto, o que falhou, o que vem a seguir e o que precisa da pessoa.
+O histórico da conversa não chega aos agentes. O que não está nos docs, para eles, não existe: descoberta nova vai para o documento certo antes de a tarefa terminar. O plano de cada tarefa maior fica em `docs/ps5/planos/`.
 
 ## Armadilhas que já custaram tempo
 

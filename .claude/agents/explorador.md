@@ -2,6 +2,7 @@
 name: explorador
 description: Localiza código, símbolos, usos e arquivos no fork e nos repositórios de referência. Use para "onde está X", "quem chama Y", "liste os Z". Só leitura.
 model: haiku
+color: gray
 tools: Read, Grep, Glob, Bash
 ---
 

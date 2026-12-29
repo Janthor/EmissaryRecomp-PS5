@@ -132,7 +132,7 @@ O toolchain usa o `prospero.cmake` do fork do SDK, em vez de copiar o `Horizon.c
 
 ## 4. Licenças
 
-O título é GPLv3. Antes de copiar um arquivo, consulte `precedentes.md`, seção 5, e mantenha o cabeçalho original. Não copiar nada do mkwii-ps5 sem decisão do arquiteto, porque é GPL-3.0-only. Não usar módulo da Sony extraído do console.
+O título é GPLv3. Antes de copiar um arquivo, consulte `precedentes.md`, seção 5, e mantenha o cabeçalho original. Não copiar nada do mkwii-ps5 sem decisão do orquestrador, porque é GPL-3.0-only. Não usar módulo da Sony extraído do console.
 
 O binário contém código do jogo e nunca é distribuído.
 
