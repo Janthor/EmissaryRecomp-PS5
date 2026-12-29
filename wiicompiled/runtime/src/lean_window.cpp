@@ -1,12 +1,13 @@
 // The lean window's OS calls (lean_window.h). Windows reserves it as one placeholder (VirtualAlloc2), so a range can
 // later become private memory or a view of a shared section (MapViewOfFile3), as the flat build's reservation does
 // (guest_flat_memory.cpp); POSIX maps over its PROT_NONE reservation; Horizon backs it with svcMapMemory
-// (platform/horizon.c).
+// (platform/horizon.c); the PS5 maps direct memory over a reserved range.
 #include "lean_window.h"
 
 #if MKW_LEAN_MEMORY
 
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 
 #if defined(_WIN32)
@@ -17,13 +18,15 @@
 #elif defined(__SWITCH__)
 extern "C" void* HorizonLeanWindowReserve(uint64_t size);
 extern "C" uint32_t HorizonLeanWindowBack(uint8_t* target, uint64_t size);
+#elif defined(MKW_PLATFORM_PS5)
+#include <ps5platform/shm.h>
+#include <sys/mman.h>
 #else
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
 #include <atomic>
-#include <cstdio>
 #include <cstdlib>
 #endif
 
@@ -130,6 +133,44 @@ bool MapSharedViews(uint64_t, const View*, int, std::string* error) {
 }
 
 uint32_t Protect(uint8_t*, uint64_t, bool) { return 1; }
+
+#elif defined(MKW_PLATFORM_PS5)
+
+// Direct memory: POSIX shared memory and anonymous mappings are charged to a title's flexible budget, which the window
+// does not fit. The platform layer zeroes a new object, since direct memory comes back with its old contents. Objects
+// are never destroyed: the window lives as long as the process.
+uint8_t* Reserve(uint64_t size) {
+    void* base = nullptr;
+    return ps5_vrange_reserve(size, nullptr, 0, &base) == 0 ? static_cast<uint8_t*>(base) : nullptr;
+}
+
+bool MapSharedViews(uint64_t size, const View* views, int count, std::string* error) {
+    const auto fail = [&](const char* what, int code) {
+        char text[64];
+        std::snprintf(text, sizeof(text), "%s failed (0x%08x)", what, static_cast<unsigned>(code));
+        *error = text;
+        return false;
+    };
+    ps5_shm object;
+    if (const int code = ps5_shm_create(size, &object)) return fail("ps5_shm_create", code);
+    for (int i = 0; i < count; ++i) {
+        void* view = nullptr;
+        if (const int code = ps5_shm_map(&object, views[i].offset, views[i].length, views[i].at,
+                                         PS5_SHM_READ | PS5_SHM_WRITE, PS5_SHM_FIXED, &view))
+            return fail("ps5_shm_map", code);
+    }
+    return true;
+}
+
+uint32_t Commit(uint8_t* at, uint64_t size) {
+    const View view{at, 0, size};
+    std::string error;
+    return MapSharedViews(size, &view, 1, &error) ? 0u : 1u;
+}
+
+uint32_t Protect(uint8_t* at, uint64_t size, bool writable) {
+    return mprotect(at, size, writable ? PROT_READ | PROT_WRITE : PROT_READ) == 0 ? 0u : static_cast<uint32_t>(errno);
+}
 
 #else
 
