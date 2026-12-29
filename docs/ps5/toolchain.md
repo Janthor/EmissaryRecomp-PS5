@@ -223,4 +223,4 @@ O console transmite pelo ProsperoSunshine 1.0.0-rc.5 (`PPSA47989`, GPL-3.0) e o 
 - Depois de reiniciar o console, envie `~/.local/share/prosperosunshine/prospero_sunshine.elf` ao carregador de ELF (`payloads_send`, porta 9021). Não está no autoload.
 - Ao abrir e ao fechar um título, a imagem para por cerca de 2 s. Um título que fecha em poucos segundos não aparece.
 - Os testes deram os mesmos tempos com e sem o Moonlight aberto. O custo para a GPU e a memória não foi medido: nas medidas de desempenho, desligue o servidor.
-- Capture só a janela do Moonlight, nunca a tela inteira nem a janela ativa, que podem mostrar conteúdo particular da pessoa.
+- Capture só a janela do Moonlight, nunca a tela inteira nem a janela ativa, que podem mostrar conteúdo particular da pessoa. Com o ImageMagick, use `import -silent -window <id>`: sem o `-silent`, cada captura apita no PC.
