@@ -25,6 +25,7 @@ extern "C" {
 }
 
 #if defined(MKW_PLATFORM_PS5)
+#include "ps5_sd_cache.h"
 #include "ps5_sd_stats.h"
 #define PS5_SD_TIMED(count) const Ps5SdStats::Timed timed{Ps5SdStats::count}
 #else
@@ -440,6 +441,7 @@ bool BuildImage(const Manifest& manifest) {
     g_progressTotal = content;
 #if defined(MKW_PLATFORM_PS5)
     const auto formatted = Ps5SdStats::Clock::now();
+    Ps5SdCache::g_on = true;
 #endif
     for (auto it = manifest.begin(); ok && it != manifest.end(); ++it) {
         const auto& [path, entry] = *it;
@@ -468,6 +470,10 @@ bool BuildImage(const Manifest& manifest) {
     const auto filled = Ps5SdStats::Clock::now();
 #endif
     f_mount(nullptr, "", 0);
+#if defined(MKW_PLATFORM_PS5)
+    Ps5SdCache::g_on = false;
+    ok = Ps5SdCache::Flush(disk) && ok;
+#endif
     std::fclose(disk);
     g_fatfsDisk = nullptr;
 
@@ -689,12 +695,31 @@ extern "C" DSTATUS disk_initialize(BYTE) { return g_fatfsDisk ? 0 : STA_NOINIT; 
 
 extern "C" DRESULT disk_read(BYTE, BYTE* buffer, LBA_t sector, UINT count) {
     PS5_SD_TIMED(g_read);
-    return g_fatfsDisk && ReadCard(g_fatfsDisk, static_cast<uint64_t>(sector) * kSector, buffer, count * kSector)
-               ? RES_OK : RES_ERROR;
+#if defined(MKW_PLATFORM_PS5)
+    if (Ps5SdCache::g_on && count == 1 && Ps5SdCache::Get(sector, buffer)) return RES_OK;
+#endif
+    const bool ok = g_fatfsDisk && ReadCard(g_fatfsDisk, static_cast<uint64_t>(sector) * kSector, buffer, count * kSector);
+#if defined(MKW_PLATFORM_PS5)
+    if (ok && Ps5SdCache::g_on) {
+        if (count == 1) Ps5SdCache::Keep(sector, buffer, false);
+        else Ps5SdCache::Overlay(sector, count, buffer);
+    }
+#endif
+    return ok ? RES_OK : RES_ERROR;
 }
 
 extern "C" DRESULT disk_write(BYTE, const BYTE* buffer, LBA_t sector, UINT count) {
     PS5_SD_TIMED(g_write);
+#if defined(MKW_PLATFORM_PS5)
+    // One sector at a time is the FAT or a folder, never inside a file's extent; a run goes straight to the file.
+    if (Ps5SdCache::g_on) {
+        if (count == 1) {
+            Ps5SdCache::Keep(sector, buffer, true);
+            return RES_OK;
+        }
+        Ps5SdCache::Drop(sector, count);
+    }
+#endif
     return g_fatfsDisk && WriteCard(g_fatfsDisk, static_cast<uint64_t>(sector) * kSector, buffer, count * kSector)
                ? RES_OK : RES_ERROR;
 }
@@ -703,6 +728,9 @@ extern "C" DRESULT disk_ioctl(BYTE, BYTE command, void* buffer) {
     switch (command) {
     case CTRL_SYNC: {
         PS5_SD_TIMED(g_sync);
+#if defined(MKW_PLATFORM_PS5)
+        if (Ps5SdCache::g_on) return RES_OK;  // the flush at the build's end
+#endif
         return g_fatfsDisk && std::fflush(g_fatfsDisk) == 0 ? RES_OK : RES_ERROR;
     }
     case GET_SECTOR_COUNT: *static_cast<LBA_t*>(buffer) = static_cast<LBA_t>(g_fatfsSectors); return RES_OK;
