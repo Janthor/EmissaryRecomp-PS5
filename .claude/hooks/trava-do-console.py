@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """PreToolUse hook for the ps5upload MCP: enforces docs/ps5/toolchain.md section 6 for every agent and the main chat.
-Reads pass, writes pass only inside the port's two title folders, anything else waits for the person.
+Reads pass, writes pass only inside the port's two title folders (but not below PPSA99412/userdata, the person's
+save), anything else waits for the person.
 It sees MCP calls only, not Bash. `trava-do-console.py --test` checks the rules."""
-import json, posixpath, sys
+import json, os, posixpath, sys, tempfile
 
 PREFIX = "mcp__ps5upload__"
 TITLES = ("PPSA99412", "PPSA99413")
 HOMES = tuple("/data/homebrew/" + t for t in TITLES)
+KEPT = HOMES[0] + "/userdata"  # the person's save, mods and settings: the folder is only renamed whole
 ASKABLE = ("default", "acceptEdits", "auto", "plan")  # modes where "ask" reaches a person; any other mode denies
 READ = set("""
     api_catalog api_describe console_ui_state consoles_connect_timings consoles_discover consoles_link_history
@@ -31,12 +33,12 @@ WRITE = {
 }
 
 
-def inside(path, folder_too):
+def clean(path):
+    """The normalized console path, or None if it cannot be trusted."""
     # ".." is refused, not resolved: the console may follow a link before it goes up
     if not isinstance(path, str) or not path.startswith("/") or ".." in path.split("/") or not path.isprintable():
-        return False
-    path = posixpath.normpath("/" + path.lstrip("/"))
-    return any(path.startswith(h + "/") or folder_too and path == h for h in HOMES)
+        return None
+    return posixpath.normpath("/" + path.lstrip("/"))
 
 
 def problem(name, args):
@@ -59,9 +61,27 @@ def problem(name, args):
         return "opção fora da lista: " + ", ".join(extra)
     if "title_id" in other and args.get("title_id") not in TITLES:
         return "o título não é do port"
-    for key, folder_too in paths.items():
-        if not inside(args.get(key), folder_too):
-            return f"{key}={args.get(key)!r} não está dentro de {' nem de '.join(HOMES)}"
+    # a copy's origin is only read, but taking a file out of the person's userdata still asks
+    for key in (*paths, *(("from",) if tool == "files_copy" else ())):
+        path = clean(args.get(key))
+        if path is None:
+            return f"{key}={args.get(key)!r} não dá para interpretar"
+        if key in paths and not any(path.startswith(h + "/") or paths[key] and path == h for h in HOMES):
+            return f"{key}={path!r} não está dentro de {' nem de '.join(HOMES)}"
+        if path.startswith(KEPT + "/"):
+            return f"{key}={path!r} mexe no userdata da pessoa"
+    # a folder or archive sent over the title can carry a userdata with it
+    root = clean(args.get("dest_root"))
+    if root == KEPT:
+        return "envio direto no userdata da pessoa"
+    if root == HOMES[0]:
+        if tool == "upload_archive":
+            return "o arquivo compactado pode trazer um userdata por cima do da pessoa"
+        src = args.get("src_dir")
+        if not (isinstance(src, str) and os.path.isabs(src) and os.path.isdir(src)):
+            return "não deu para conferir se src_dir traz um userdata"
+        if os.path.lexists(os.path.join(src, "userdata")):
+            return "src_dir traz um userdata, que cairia sobre o da pessoa"
 
 
 def decide(raw):
@@ -92,7 +112,12 @@ def test():
         return out["hookSpecificOutput"]["permissionDecision"] if out else "pass"
 
     ours, other = "/data/homebrew/PPSA99412", "/data/homebrew/PPSA01234"
+    probe, user = "/data/homebrew/PPSA99413", ours + "/userdata"
     c = {"console": "10.0.0.2"}
+    tmp = tempfile.TemporaryDirectory()
+    plain, carries = tmp.name + "/plain", tmp.name + "/carries"
+    os.makedirs(plain + "/sub/userdata")  # deeper down it does not land on the person's
+    os.makedirs(carries + "/userdata")
     for want, tool, args in [
         # reads
         ("pass", "files_list", {"path": "/data"}),
@@ -105,17 +130,18 @@ def test():
         ("ask", "api_request", {"path": "/api/ps5/fs/delete", "method": "POST", "body": {}}),
         ("ask", "api_request", {"path": "/api/ps5/volumes", "method": "get"}),
         # writes
-        ("pass", "upload_dir", {"src_dir": "/tmp/t", "dest_root": ours}),
-        ("pass", "upload_dir", {"src_dir": "/tmp/t", "dest_root": ours + "/", "skip_existing": "safe"}),
-        ("ask", "upload_dir", {"src_dir": "/tmp/t", "dest_root": other}),
-        ("ask", "upload_dir", {"src_dir": "/tmp/t", "dest_root": "/data/homebrew"}),
-        ("ask", "upload_dir", {"src_dir": "/tmp/t", "dest_root": ours + "x"}),
-        ("ask", "upload_dir", {"src_dir": "/tmp/t", "dest_root": ours + "/../PPSA01234"}),
-        ("ask", "upload_dir", {"src_dir": "/tmp/t", "dest_root": "data/homebrew/PPSA99412"}),
+        ("pass", "upload_dir", {"src_dir": plain, "dest_root": ours}),
+        ("pass", "upload_dir", {"src_dir": plain, "dest_root": ours + "/", "skip_existing": "safe"}),
+        ("ask", "upload_dir", {"src_dir": plain, "dest_root": other}),
+        ("ask", "upload_dir", {"src_dir": plain, "dest_root": "/data/homebrew"}),
+        ("ask", "upload_dir", {"src_dir": plain, "dest_root": ours + "x"}),
+        ("ask", "upload_dir", {"src_dir": plain, "dest_root": ours + "/../PPSA01234"}),
+        ("ask", "upload_dir", {"src_dir": plain, "dest_root": "data/homebrew/PPSA99412"}),
         ("pass", "upload_file", {"src": "/tmp/e", "dest": "//data//homebrew/PPSA99413/./eboot.bin"}),
         ("ask", "upload_file", {"src": "/tmp/e", "dest": ours}),
-        ("pass", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": ours}),
+        ("pass", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": ours + "/assets"}),
         ("ask", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": "/data"}),
+        ("pass", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": probe}),
         ("pass", "files_write", {"path": ours + "/env.txt", "text": "A=1"}),
         ("ask", "files_write", {"path": "/data/ps5upload/autoload.txt", "text": "x"}),
         ("ask", "files_write", {"path": ours + "/a\u0000", "text": "x"}),
@@ -127,12 +153,42 @@ def test():
         ("ask", "files_copy", {"from": ours + "/a", "to": ours + "/b", "overwrite": True}),
         ("ask", "files_copy", {"from": ours + "/a", "to": "/mnt/usb0/a"}),
         # moves
-        ("pass", "files_move", {"from": ours + "/userdata", "to": ours + "/userdata.person", "wait_s": 30}),
+        ("pass", "files_move", {"from": ours + "/a", "to": ours + "/a.old", "wait_s": 30}),
         ("ask", "files_move", {"from": ours, "to": ours + "/old"}),
         ("ask", "files_move", {"from": ours + "/", "to": "/data/homebrew/PPSA99413/old"}),
         ("ask", "files_move", {"from": other + "/a", "to": ours + "/a"}),
         ("ask", "files_move", {"from": ours + "/a", "to": "/data/a"}),
         ("ask", "files_move", {"from": ours + "/a", "to": ours + "/b", "overwrite": True}),
+        # the person's userdata: only the whole folder is renamed, both ways
+        ("pass", "files_move", {"from": user, "to": user + ".pessoa"}),
+        ("pass", "files_move", {"from": user + ".pessoa", "to": user}),
+        ("pass", "files_move", {"from": user + ".teste", "to": user}),
+        ("ask", "files_move", {"from": user + "/nand", "to": ours + "/nand"}),
+        ("ask", "files_move", {"from": ours + "/env.txt", "to": user + "/env.txt"}),
+        ("ask", "files_write", {"path": user + "/Config.toml", "text": "x"}),
+        ("ask", "files_write", {"path": ours + "//./userdata/Config.toml", "text": "x"}),
+        ("pass", "files_write", {"path": user + ".teste/Config.toml", "text": "x"}),
+        ("pass", "files_write", {"path": user + "-old", "text": "x"}),
+        ("pass", "files_write", {"path": probe + "/userdata/Config.toml", "text": "x"}),
+        ("pass", "files_mkdir", {"path": user + ".teste/nand"}),
+        ("ask", "files_mkdir", {"path": user + "/nand"}),
+        ("ask", "files_copy", {"from": user + "/save.bin", "to": user + ".teste/save.bin"}),
+        ("ask", "files_copy", {"from": user + ".teste/save.bin", "to": user + "/save.bin"}),
+        ("ask", "files_copy", {"from": ours + "/x/../userdata/save.bin", "to": ours + "/save.bin"}),
+        ("pass", "files_copy", {"from": user, "to": user + ".copia"}),
+        ("ask", "upload_file", {"src": "/tmp/s", "dest": user + "/save.bin"}),
+        ("pass", "upload_file", {"src": "/tmp/s", "dest": user + ".teste/save.bin"}),
+        ("ask", "upload_dir", {"src_dir": plain, "dest_root": user}),
+        ("ask", "upload_dir", {"src_dir": plain, "dest_root": user + "/nand"}),
+        ("pass", "upload_dir", {"src_dir": plain, "dest_root": user + ".teste"}),
+        ("ask", "upload_dir", {"src_dir": carries, "dest_root": ours}),
+        ("pass", "upload_dir", {"src_dir": carries, "dest_root": probe}),
+        ("ask", "upload_dir", {"src_dir": tmp.name + "/missing", "dest_root": ours}),
+        ("ask", "upload_dir", {"src_dir": "plain", "dest_root": ours}),
+        ("ask", "upload_dir", {"dest_root": ours}),
+        ("ask", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": ours}),
+        ("ask", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": user}),
+        ("pass", "upload_archive", {"archive": "/tmp/a.zip", "format": "zip", "dest_root": user + ".teste"}),
         # titles
         ("pass", "games_launch", {"title_id": "PPSA99412"}),
         ("pass", "games_stop", {"title_id": "PPSA99413"}),
