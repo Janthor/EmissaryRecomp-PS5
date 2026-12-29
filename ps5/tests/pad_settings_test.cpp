@@ -52,19 +52,19 @@ int main() {
     const Ps5Pad::Settings saved = Ps5Pad::Load();
     assert(!saved.click && saved.strength == 3 && saved.press == 70 && saved.deadZone == 5000);
 
-    // The screen: 1080p at 120 Hz unless the menu says otherwise; what is not one of its values is the default
-    assert(Ps5Video::DisplayMode(Ps5Video::Load()) == "1920x1080@120");
+    // The screen: 1080p at 60 Hz unless the menu says otherwise; what is not one of its values is the default
+    assert(Ps5Video::DisplayMode(Ps5Video::Load()) == "1920x1080@60");
     const auto screen = [](const char* text) {
         std::istringstream input(text);
         return Ps5Video::DisplayMode(Ps5Video::Parse(toml::parse(input, "test.toml")));
     };
-    assert(screen("[video]\noutput_height = 720\noutput_refresh_hz = 144\n") == "1920x1080@120");
-    assert(screen("[video]\noutput_height = \"2160\"\n") == "1920x1080@120");
+    assert(screen("[video]\noutput_height = 720\noutput_refresh_hz = 144\n") == "1920x1080@60");
+    assert(screen("[video]\noutput_height = \"2160\"\n") == "1920x1080@60");
     RuntimeConfigFile::WriteSetting("video", "output_height", "1440");
-    RuntimeConfigFile::WriteSetting("video", "output_refresh_hz", "60");
-    assert(Ps5Video::DisplayMode(Ps5Video::Load()) == "2560x1440@60");
+    RuntimeConfigFile::WriteSetting("video", "output_refresh_hz", "120");
+    assert(Ps5Video::DisplayMode(Ps5Video::Load()) == "2560x1440@120");
     RuntimeConfigFile::WriteSetting("video", "output_height", "2160");
-    assert(Ps5Video::DisplayMode(Ps5Video::Load()) == "3840x2160@60");
+    assert(Ps5Video::DisplayMode(Ps5Video::Load()) == "3840x2160@120");
 
     // A broken file is the defaults, not a crash
     std::ofstream(RuntimeConfigFile::ResolveConfigPath(), std::ios::trunc) << "[controller\nstick_dead_zone = ";
