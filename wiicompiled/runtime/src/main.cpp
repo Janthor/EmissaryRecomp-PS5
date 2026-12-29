@@ -1789,8 +1789,8 @@ int RuntimeMain(int argc, char** argv) {
         // SDL only reads its Wii driver hint when the joystick subsystem starts, which
         // aurora_initialize does; a Bluetooth Wii Remote paired before launch must be
         // visible on that first scan.
-#if defined(__SWITCH__)
-        WiiRemoteInput::ConfigureSdlHints(false);  // no Bluetooth HID for applications on Horizon
+#if defined(__SWITCH__) || defined(MKW_PLATFORM_PS5)
+        WiiRemoteInput::ConfigureSdlHints(false);  // no Bluetooth HID for applications on Horizon or the PS5
 #else
         WiiRemoteInput::ConfigureSdlHints(RuntimeConfigFile::WiiRemotesEnabled(true));
 #endif

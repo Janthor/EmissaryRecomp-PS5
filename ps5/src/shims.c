@@ -144,6 +144,16 @@ ps5dl_tmpfile(void)
    return file;
 }
 
+/* Process CPU times are not reported (Crypto++'s benchmark timers ask). */
+struct tms;
+long
+ps5dl_times(struct tms *out)
+{
+   (void)out;
+   errno = ENOSYS;
+   return -1;
+}
+
 /* ------------------------------------------------------------------ the clock
  * clock_gettime is a system call on the console (about a microsecond: a sampled
  * render thread spent a fifth of its busy time in it, for the runtime's own

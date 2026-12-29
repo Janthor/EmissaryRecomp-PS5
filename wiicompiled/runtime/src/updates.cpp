@@ -104,7 +104,7 @@ void Check() {
 } // namespace
 
 std::string Available() {
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(MKW_PLATFORM_PS5)
     return {};  // releases are desktop launcher builds; nothing to offer a console
 #endif
     std::call_once(g_started, [] { std::thread(Check).detach(); });
