@@ -50,6 +50,9 @@
 #include <vector>
 
 #include "gx/gx_worker.hpp"
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_present.h"
+#endif
 
 #ifdef AURORA_ENABLE_GX
 namespace aurora::gx {
@@ -1158,6 +1161,10 @@ std::shared_ptr<PresentationImage> acquire_presentation_image(size_t slot, uint3
 std::atomic<int64_t> g_lastAcquireNanos{0};
 // When the presenter last called present (presenter thread only).
 PresentClock::time_point g_lastPresentCall{};
+#if defined(MKW_PLATFORM_PS5)
+// Flips have been queueing up (ps5_present): drop the next frame. Presenting thread only.
+bool g_dropStandingFrame = false;
+#endif
 
 bool present_presentation_job(const PresentationJob& job) {
   ZoneScoped;
@@ -1249,6 +1256,15 @@ bool present_presentation_job(const PresentationJob& job) {
         }
         const auto presentStarted = PresentClock::now();
         g_lastPresentCall = presentStarted;
+#if defined(MKW_PLATFORM_PS5)
+        if (ps5_present(job.readyAt != PresentClock::time_point{}
+                            ? static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                        job.readyAt.time_since_epoch())
+                                                        .count())
+                            : 0)) {
+          g_dropStandingFrame = true;
+        }
+#endif
         {
           std::lock_guard submitLock(g_queueSubmitMutex);
           encoder.submit();
@@ -1392,6 +1408,19 @@ void presenter_main() noexcept {
       }
       job = std::move(g_presenter.jobs.front());
       g_presenter.jobs.pop_front();
+#if defined(MKW_PLATFORM_PS5)
+      // The console only presents on the vblank, and with the game's clock on the display's a queue never drains
+      // by itself: a game frame goes when a newer one already waits, or when flips have been queueing up.
+      if (job.frameImage &&
+          (g_dropStandingFrame || std::any_of(g_presenter.jobs.begin(), g_presenter.jobs.end(),
+                                              [](const PresentationJob& queued) { return queued.frameImage; }))) {
+        g_dropStandingFrame = false;
+        g_supersededJobs.fetch_add(1, std::memory_order_relaxed);
+        lock.unlock();
+        g_presenter.cv.notify_all();
+        continue;
+      }
+#else
       // V-Sync only, never for an inserted (interpolated) slot: drop this frame when the swapchain
       // is backed up, or when it is already late and a newer one waits. A slow scene with no
       // backlog presents every frame, late or not.
@@ -1406,6 +1435,7 @@ void presenter_main() noexcept {
           continue;
         }
       }
+#endif
       // An inserted frame presented less than a refresh after the previous present is often never shown: the
       // compositor keeps the newer one, and when the previous one was the game's own frame, the screen shows the
       // guess instead of the frame (PresentMon, 240 Hz: 3-3.9 ms after the previous present, 41% never displayed;
