@@ -11,6 +11,7 @@
 #   PS5_PAYLOAD_SDK  the SDK (default ../ref/toolchain/ps5-payload-sdk)
 #   PS5_CLANG        its --print-resource-dir names the compiler-rt to link (default setup.sh's)
 #   PS5_RADV=0       leave the Vulkan driver out, for a title that draws nothing
+#   PS5_EXTRA_STUBS  a stub .so for a module the SDK has none for, also given among the arguments
 #
 # From PS5_WindWakerHD's ps5/tools/link-title.sh, changed for this port.
 # Copyright (C) 2026 Mihawk
@@ -103,7 +104,7 @@ elf=$link/title.elf
 # An import only these two stubs define links, and is null at run time: its first call jumps to 0
 null_imports=$(comm -23 \
     <("$sdk/bin/llvm-nm" -D --undefined-only "$elf" | awk '$1 == "U" { sub(/@.*/, "", $2); print $2 }' | sort -u) \
-    <(for library in "$sdk"/target/lib/*.so "${stubs[@]}"; do
+    <(for library in "$sdk"/target/lib/*.so "${stubs[@]}" ${PS5_EXTRA_STUBS:+"$PS5_EXTRA_STUBS"}; do
         case ${library##*/} in libkernel_sys.so | libScePosixForWebKit.so) continue ;; esac
         "$sdk/bin/llvm-nm" -D --defined-only "$library" 2> /dev/null | awk '{ print $NF }'
     done | sort -u))
@@ -113,7 +114,7 @@ bash "$tools/check-elf.sh" "$elf"
 
 "$tool" link --in "$elf" --out "$link/eboot.elf" --stub-dir "$sdk/target/lib" \
     --stub "${stubs[0]}" --stub "${stubs[1]}" --module-sdk 0x02000009 --companion-sdk 0x08050001 \
-    --file-name eboot.elf
+    --file-name eboot.elf ${PS5_EXTRA_STUBS:+--stub "$PS5_EXTRA_STUBS"}
 title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' "$sce_sys/param.json")
 app=$out/$title_id
 mkdir -p "$app/sce_sys" "$app/sce_module"

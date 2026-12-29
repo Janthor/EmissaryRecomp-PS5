@@ -6,6 +6,27 @@ Só o orquestrador edita este arquivo. O ciclo de trabalho está em `.claude/age
 
 Marcas: `[ ]` a fazer, `[~]` em andamento, `[x]` feito, `[!]` bloqueado. "Dep." é a tarefa que precisa terminar antes.
 
+## Retomar daqui
+
+Escrito em 2026-12-29, 13 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
+
+**Pronto:** Brawl jogável no PS5 (Fase 4). Project+ abre e luta a 59,9 fps com 2 lutadores, só com o interpretador. O rollback funciona no console e concorda com o PC, mas é lento. O PS5 lê o adaptador de GameCube.
+
+**Em aberto, nesta ordem, um agente por tarefa:**
+
+1. **5.4, gerenciador de mods:** código no PC, falta o build do PS5 e o console. `planos/5.4-gestor-de-mods.md`, "Onde parou".
+2. **5.5, mods de teste:** falta só o teste do save e a documentação, no mesmo plano.
+3. **4.12 (c), driver do adaptador de GameCube:** falta escrever. `planos/4.12-adaptador-gamecube.md`, passo (c). O teste final precisa da pessoa com o controle na mão.
+4. **6.7, velocidade do quadro refeito:** faltam o amostrador, a afinidade e o título de medidas. `planos/6.7-velocidade.md`.
+
+5.4 e 6.7 usam a mesma pasta de build do PS5 (`wt-4.8-traducao/build/ps5-game`), uma de cada vez.
+
+**No console:** nada aberto. O jogo da pessoa abre no Brawl puro, com o `userdata` dela conferido. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a sonda USB.
+
+**Sem resposta da pessoa:** apagar as nove `shot_*.bmp` antigas da pasta do jogo no console. Não apagar sem isso.
+
+**Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
+
 ## Fase 0: planejamento
 
 - [x] Inventário, Horizon, precedentes, toolchain, portão gráfico
@@ -77,7 +98,7 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [x] | 4.9 | Atraso do controle, pedido da pessoa responsável (`planos/4.9-atraso.md`). 2026-12-29: de até 150 ms crescentes para 14,7 ms fixos entre o quadro pronto e a tela, em 3x. Aprovado pela pessoa responsável | dev-plataforma | 4.8 |
 | [x] | 4.10 | Saída acima de 1080p, 120 Hz e VRR, pedido da pessoa responsável (`planos/4.10-120hz-vrr.md`). 2026-12-29: Brawl a 120 quadros por segundo com VRR, movimento e atraso aprovados pela pessoa responsável. 1440p e 4K a 120 e 1080p a 60 também abrem. Padrão: 60 FPS e tela de 60 Hz | dev-graficos | 4.4, 4.9 |
 | [x] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`). Menu e save state aprovados no console em 2026-12-29, e as opções de tela aparecem na aba Graphics | dev-plataforma | 4.7, 4.8, 4.10 |
-| [ ] | 4.12 | Adaptador de controle de GameCube, pedido da pessoa responsável (`planos/4.12-adaptador-gamecube.md`). Primeiro uma sonda, para saber se o título alcança o USB | dev-plataforma | 4.1 |
+| [~] | 4.12 | Adaptador de controle de GameCube, pedido da pessoa responsável (`planos/4.12-adaptador-gamecube.md`). Primeiro uma sonda, para saber se o título alcança o USB | dev-plataforma | 4.1 |
 
 A Fase 4 terminou em 2026-12-29, com a ressalva do cenário pesado na 4.4. O jogo de PC recompilado inteiro da `5309605` dá o mesmo replay da referência nas 4 colunas (405 s de build, pico de 5,6 GB). Em andamento: 5.1 a 5.3, numa rodada só.
 
@@ -90,7 +111,7 @@ Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, 
 Saída: partida de P+ a 60 fps, sem divergência de checksum contra o replay.
 
 - [x] 5.1 SD virtual em `/app0/userdata`: o P+ abre e luta a 59,9 fps com 2 lutadores, só com o interpretador
-- [ ] 5.2 P+ 3.2.1 com code variants (suspensa: só se o interpretador não bastar para o rollback, 6.4)
+- [ ] 5.2 P+ 3.2.1 com code variants (suspensa: não resolveria o rollback sozinha, 6.4; depende da 6.7)
 - [ ] 5.3 Medida e checksum contra o PC
 - [~] 5.4 Gerenciador de mods na tela inicial, antes de o jogo abrir, pedido da pessoa responsável (`planos/5.4-gestor-de-mods.md`)
 - [~] 5.5 Mods de teste: P+Ex, Brawl Minus e um mod de arquivo, provados no PC
@@ -102,7 +123,8 @@ Saída: 10 partidas PS5 contra PC sem dessincronizar.
 - [ ] 6.1 `net_socket.cpp` no PS5: UDP, resolução de nomes, IP local, broadcast
 - [ ] 6.2 Lockstep em LAN
 - [ ] 6.3 Matchmaker sem `popen("curl")`
-- [~] 6.4 Medir o custo do rollback por distância (`planos/6.4-custo-rollback.md`; adiantada, decide a 5.2)
+- [x] 6.4 Medir o custo do rollback por distância (`planos/6.4-custo-rollback.md`): 20,6 ms para voltar 4 quadros no P+, contra 16,7 disponíveis
+- [~] 6.7 Descobrir por que o quadro refeito é 3,6 vezes mais lento no PS5 que no PC, e baixar (`planos/6.7-velocidade.md`)
 - [ ] 6.5 Rollback com o core do Brawl Online
 - [ ] 6.6 Falar com quem mantém o Brawl Online antes de usar os servidores deles
 
