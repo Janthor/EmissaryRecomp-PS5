@@ -1,6 +1,7 @@
 // The title of task 2.6, without the game: says where the runtime will keep its files and what it
 // found there, with the runtime's own functions. ps5/tools/build.sh builds it.
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "files_probe.h"
 #include "platform/host_platform.h"
 #include "ps5_disc.h"
 #include "runtime_config.h"
@@ -42,6 +43,7 @@ int main() {
     // The runtime asks for it in a few places; libc's own faults (ps5dl_getcwd, src/shims.c)
     const auto current = std::filesystem::current_path(ec);
     std::printf("proof: current path %s\n", ec ? ec.message().c_str() : current.string().c_str());
+    Ps5::ProbeFiles("/app0/userdata/proof");
     std::printf("proof: done\n");
     return 0;
 }

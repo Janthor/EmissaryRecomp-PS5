@@ -1,6 +1,7 @@
 // The parts of the title's glue that run on the PC too (build.sh --host): src/boot.h, include/ps5_disc.h
 // and the folders host_platform.cpp answers on the console. SPDX-License-Identifier: GPL-3.0-or-later
 #include "../src/boot.h"
+#include "../src/files_probe.h"
 #include "platform/host_platform.h"
 #include "ps5_disc.h"
 
@@ -98,6 +99,10 @@ int main() {
         Check(allocated && std::strcmp(allocated, "/app0") == 0, "cwd: no buffer");
         std::free(allocated);
     }
+
+    // What a PC answers "no such file" to, and nothing else
+    Check(Ps5::ProbeFiles(root / "proof") == "remove missing;is_regular_file /dsp_coef.bin;", "file operations");
+    Check(!fs::exists(root / "proof"), "file operations leave nothing");
 
     fs::remove_all(root);
     std::printf("glue: %s\n", failures ? "FAILED" : "ok");
