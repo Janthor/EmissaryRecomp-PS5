@@ -14,8 +14,8 @@ Escrito em 2026-12-29, 13 h. Trocar este bloco a cada marco: a pessoa responsáv
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
-1. **5.4, gerenciador de mods:** código no PC, falta o build do PS5 e o console. `planos/5.4-gestor-de-mods.md`, "Onde parou".
-2. **5.5, mods de teste:** falta só o teste do save e a documentação, no mesmo plano.
+1. **5.4, gerenciador de mods:** código em `ps5` e título pronto em `wt-4.8-traducao/build/ps5-game`. Falta só o teste no console, que não começou porque havia um aplicativo aberto (`PPSA94011`). `planos/5.4-gestor-de-mods.md`, "Teste" e "Onde parou".
+2. **5.5, mods de teste:** o save passou no PC. Falta medir P+Ex e Minus no console, junto com a 5.4.
 3. **4.12 (c), driver do adaptador de GameCube:** falta escrever. `planos/4.12-adaptador-gamecube.md`, passo (c). O teste final precisa da pessoa com o controle na mão.
 4. **6.7, velocidade do quadro refeito:** faltam o amostrador, a afinidade e o título de medidas. `planos/6.7-velocidade.md`.
 
