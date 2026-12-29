@@ -3,6 +3,12 @@
 #include <aurora/aurora.h>
 #include <aurora/event.h>
 
+// The PS5's title card waits before the game starts and has a mod manager (ps5/include/ps5_title.inc).
+// MKW_PS5_TITLE_TEST tries it on a PC.
+#if defined(MKW_PLATFORM_PS5) || defined(MKW_PS5_TITLE_TEST)
+#define MKW_PS5_TITLE 1
+#endif
+
 namespace settings_overlay {
 // Apply persistent controller settings once Aurora has discovered host devices.
 void InitializeRuntimeSettings() noexcept;
@@ -10,6 +16,9 @@ void InitializeRuntimeSettings() noexcept;
 void HandleEvents(const AuroraEvent* events) noexcept;
 void Draw() noexcept;
 bool StartupScreenVisible() noexcept;
+#if defined(MKW_PS5_TITLE)
+void Ps5TitleWait();  // returns when the player starts the game; call before the mods are read
+#endif
 const char* StartupScreenReason() noexcept;  // which StartupScreenVisible() condition holds, for logs
 // A long job before the game can go on (building the mods' SD card): shown on the title card with its progress
 // bar (0..1) until cleared with nullptr. Game thread only.

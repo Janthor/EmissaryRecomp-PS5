@@ -40,6 +40,11 @@ extern "C" uint8_t* aurora_load_png_rgba(const char* path, uint32_t* width, uint
 #include "ps5_pad_settings.h"
 #include "ps5_video_settings.h"
 #endif
+#if defined(MKW_PS5_TITLE)
+#include "hle_stubs.h"
+#include "ps5_mods.h"
+extern std::atomic_bool g_auroraFrameActive;  // hle/vi.cpp
+#endif
 
 #include <imgui.h>
 #include <SDL3/SDL_dialog.h>
@@ -1858,6 +1863,11 @@ void DrawEmissaryTitle(const ImGuiViewport* viewport, const char* status, float 
 }
 #endif
 
+#if defined(MKW_PS5_TITLE)
+bool Ps5TitlePrompt(ImDrawList* list, const GameLayout::View& view, const GameLayout::Font& font, float cardY, float t);
+bool Ps5TitleWaiting();  // the options menu the card's hint names does not open then
+#endif
+
 void DrawStartupScreen() {
     if (!StartupScreenVisible()) {
         return;
@@ -2037,6 +2047,9 @@ void DrawStartupScreen() {
 #else
                 const auto hint = GameLayout::Utf16("F10 or Home = options   F5 / F7 = save / load state   F8 = fast-forward   F9 = online");
 #endif
+#if defined(MKW_PS5_TITLE)
+                if (!Ps5TitleWaiting())
+#endif
                 GameLayout::DrawText(list, view, small, hint, 0.0f, cardY - hh + 16.0f + bob, Fit(small, hint, 12.0f),
                                      0x8E93A6FFu, 0x8E93A6FFu, 1.0f, 1, 1);
             }
@@ -2057,7 +2070,11 @@ void DrawStartupScreen() {
                 const auto u = GameLayout::Utf16(shaderLine);
                 GameLayout::DrawText(list, view, small, u, 0.0f, by - 26.0f + bob, Fit(small, u, 15.0f), 0xD6D9E4FFu,
                                      0xD6D9E4FFu, 1.0f, 1, 1);
-            } else if (!kStartsByItself) {
+            } else if (!kStartsByItself
+#if defined(MKW_PS5_TITLE)
+                       && !Ps5TitlePrompt(list, view, small, cardY + bob, t)
+#endif
+            ) {
                 // Press start: A on a GameCube controller (any gamepad's bottom face button), Enter on the keyboard
                 // pad, A or 2 on a Wii Remote (frame_input.cpp lifts the cover).
                 const float pop = 1.0f + 0.06f * std::sin(t * 5.0f), py = cardY - 82.0f + bob;
@@ -2208,6 +2225,9 @@ void DrawExitPrompt() {
 }
 
 #include "settings_menu.inc"
+#if defined(MKW_PS5_TITLE)
+#include "ps5_title.inc"  // ps5/include
+#endif
 
 void DrawTopBar() {
     if (!g_topBarVisible) {
@@ -2706,6 +2726,10 @@ void Draw() noexcept {
     DrawFirstTimeSettings();  // over the title card, which waits for it
     OnlineMenu::Draw();  // above the title card: the launcher can open it at start
 }
+
+#if defined(MKW_PS5_TITLE)
+void Ps5TitleWait() { Ps5TitleLoop(); }
+#endif
 
 void SetBusyProgress(const char* label, float fraction) noexcept {
     g_busyLabel = label != nullptr ? label : "";
