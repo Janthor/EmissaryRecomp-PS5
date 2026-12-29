@@ -6,6 +6,7 @@ uso: rollback_cost.py gerar <controles.brpad> [quadros=1200] [semente=1]
 Uma "atualização" é o que roda por quadro mostrado: carregar, refazer (distância - 1 quadros), mostrar e salvar
 cada um. O tempo de um avanço é advance_ns - pace_ns. Só entram as atualizações que carregam um estado (a
 distância 0 não carrega: entram todas menos a primeira, que grava a base inteira).
+O quadro refeito sai também partido em dois: os escondidos (todos menos o último de cada atualização) e o último.
 """
 import csv, math, random, statistics, struct, sys
 
@@ -95,6 +96,8 @@ def medir(todas):
         "atualizacoes": len(medidas),
         "avancos": max(len(a["refeito"]) + 1 for a in medidas),
         "quadro refeito": resumo([n for a in medidas for n in a["refeito"]]),
+        "refeito escondido": resumo([n for a in medidas for n in a["refeito"][:-1]]),  # todos menos o último
+        "último refeito": resumo([n for a in medidas for n in a["refeito"][-1:]]),
         "quadro mostrado": resumo([a["mostrado"] for a in medidas]),
         "salvar": resumo([n for a in medidas for n in a["salvar"]]),
         "carregar": resumo([n for a in medidas for n in a["carregar"]]),
@@ -106,9 +109,9 @@ def resumir(caminhos):
     for caminho in caminhos:
         m = medir(ler(caminho))
         print(f"{caminho}: {m.pop('atualizacoes')} atualizações, {m.pop('avancos')} avanços por atualização")
-        print(f"  {'ms':16} {'mediana':>8} {'p99':>8} {'máximo':>8}")
+        print(f"  {'ms':17} {'mediana':>8} {'p99':>8} {'máximo':>8}")
         for nome, v in m.items():
-            print(f"  {nome:16} " + (" ".join(f"{x:8.2f}" for x in v) if v else f"{'-':>8}"))
+            print(f"  {nome:17} " + (" ".join(f"{x:8.2f}" for x in v) if v else f"{'-':>8}"))
 
 
 def self_test():
@@ -133,6 +136,9 @@ def self_test():
     m = medir(a)
     assert m["atualizacoes"] == 2 and m["avancos"] == 2
     assert m["ATUALIZAÇÃO"] == (17.0, 18.0, 18.0) and m["quadro refeito"] == (1.5, 2.0, 2.0)
+    assert m["refeito escondido"] is None and m["último refeito"] == (1.5, 2.0, 2.0)  # distância 2
+    d4 = medir([{"carregar": [ms], "salvar": [ms], "refeito": [1 * ms, 2 * ms, 7 * ms], "mostrado": ms, "total": ms}])
+    assert d4["refeito escondido"] == (1.5, 2.0, 2.0) and d4["último refeito"] == (7.0, 7.0, 7.0)
     assert resumo(list(range(0, 200_000_000, ms)))[1] == 197.0 and resumo([]) is None
     try:
         atualizacoes(trace, eventos[:4])
