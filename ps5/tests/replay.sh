@@ -7,6 +7,7 @@
 # REPLAY_USERDATA (conteúdo copiado para UserData antes da rodada; mod: SD/<nome>, e Cache/ com o cartão já
 # montado, porque a data de criação gravada ao montar o cartão chega à memória do jogo e muda o checksum),
 # NSMBW_DET_HASH (vazio desliga os hashes, que custam ~5 ms por retrace: obrigatório para medir tempo).
+# REPLAY_CONFIG (linhas a mais no fim do Config.toml, por exemplo $'[mods]\nsd_codes = "vanilla"').
 set -eu
 [ $# -eq 3 ] || { echo "uso: $0 <executável> <disco> <saida.hashes>" >&2; exit 2; }
 exe=$(realpath "$1"); disc=$(realpath "$2"); out=$(realpath -m "$3")
@@ -39,6 +40,7 @@ muted = true
 [controller]
 wii_remotes = false
 CFG
+[ -z "${REPLAY_CONFIG:-}" ] || printf '\n%s\n' "$REPLAY_CONFIG" >> "$work/UserData/Config.toml"
 
 # Número de série fixo. Sem isto o runtime o tira do relógio do host ao criar o setting.txt
 # (nand_settings.h, GenerateSerial), e ele aparece na MEM1 em 80003848. Mesma cifra do EncodeNew.
