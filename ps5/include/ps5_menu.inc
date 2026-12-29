@@ -92,6 +92,9 @@ void Ps5Texts(std::vector<MenuRow>& rows) {
                 row.hint = confirm + ", then press the button to use for it. Press nothing for 10 seconds to leave it unbound.";
             // The touch pad's click is what the driver gives SDL as Back
             if (row.value == "BACK / SELECT / CREATE") row.value = "TOUCHPAD CLICK";
+            // L and R on no button: the analog trigger itself, with the press point
+            if (row.value == "DEFAULT" && row.label == "Button: L") row.value = "L2";
+            if (row.value == "DEFAULT" && row.label == "Button: R") row.value = "R2";
         } else if (row.label == "Fast-forward") {
             row.hint = "Runs the game faster until you switch it off here.";
         } else if (row.label == "Save state" || row.label == "Load state") {

@@ -175,6 +175,18 @@ constexpr const auto& kControllerButtons = ControllerNames::kGameCubeButtons;
 // Classic Controller Pro layout, indexed like kControllerButtons: the SNES-style
 // diamond (A right, B bottom, X top, Y left) with digital bumpers driving the GC
 // triggers and Z on Back/Select (the same home the NSO GC default gives it).
+#if defined(MKW_PLATFORM_PS5)
+// The console's two layouts differ only in the face buttons: L and R stay on the analog triggers (the press point and
+// the GameCube click) and Z on R1, as aurora's DualSense default has them.
+constexpr std::array<const char*, PAD_BUTTON_COUNT> kClassicProPreset = {
+    "east", "south", "north", "west", "start", "right_shoulder", "unmapped", "unmapped",
+    "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+};
+constexpr std::array<const char*, PAD_BUTTON_COUNT> kPlayStationPreset = {
+    "south", "east", "west", "north", "start", "right_shoulder", "unmapped", "unmapped",
+    "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+};
+#else
 constexpr std::array<const char*, PAD_BUTTON_COUNT> kClassicProPreset = {
     "east",           // A
     "south",          // B
@@ -193,6 +205,7 @@ constexpr std::array<const char*, PAD_BUTTON_COUNT> kPlayStationPreset = {
     "left_shoulder", "right_shoulder",
     "dpad_up", "dpad_down", "dpad_left", "dpad_right",
 };
+#endif
 
 struct ResolutionItem {
     const char* label;
@@ -686,6 +699,14 @@ void CompleteRebind(uint32_t value) {
             g_rebind.active = false;
             return;
         }
+#if defined(MKW_PLATFORM_PS5)
+        // L2 asked for L (R2 for R) is the analog trigger itself, not a button at half its travel: unbound, aurora
+        // counts it at the menu's press point.
+        const uint32_t own = capture.target == PAD_TRIGGER_L   ? PADEncodeAxisButton(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, false)
+                             : capture.target == PAD_TRIGGER_R ? PADEncodeAxisButton(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, false)
+                                                               : 0;
+        if (own != 0 && PADAxisButtonIdentity(value) == PADAxisButtonIdentity(own)) value = PAD_NATIVE_BUTTON_INVALID;
+#endif
         if (capture.secondary) PADSetAltButtonMapping(capture.port, {value, capture.target});
         else PADSetButtonMapping(capture.port, {value, capture.target});
         uint32_t count = 0, altCount = 0;
