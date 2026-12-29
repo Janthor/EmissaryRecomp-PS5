@@ -8,7 +8,8 @@
 // takes the next one, the pad says which with as many short rumbles, and L2 and R2 are logged.
 //
 // The screen's mode is the video driver's (ps5/sdl): a line SDL_PS5_DISPLAY=2560x1440@120 in env.txt,
-// say. GPU_TRIANGLE_SECONDS=N there makes the run longer. On the console it also logs the vblank's
+// say. GPU_TRIANGLE_SECONDS=N there makes the run longer, and GPU_TRIANGLE_FPS=N presents at most N frames a
+// second (below the screen's rate, a VRR display's vblank follows: 11.1 ms at 90 on 120 Hz). On the console it also logs the vblank's
 // period, before the first flip and each second, and the flips shown each second.
 //
 //   gpu_triangle [SECONDS]
@@ -20,7 +21,6 @@
 #include <cstdio>
 #include <cstdlib>
 #if defined(__PROSPERO__)
-#include <dlfcn.h>
 #include <ps5platform/videoout.h>
 #endif
 
@@ -149,12 +149,6 @@ int main(int argc, char** argv) {
 #if defined(__PROSPERO__)
     CHECK(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5"));
 #endif
-#if defined(__PROSPERO__)
-    // What SDL's copy of the environment is made from, and whether it has env.txt's line
-    const char* const copied = SDL_getenv("SDL_PS5_DISPLAY");
-    std::printf("gpu_triangle: dlsym(environ) %p, SDL_getenv(SDL_PS5_DISPLAY) %s\n", dlsym(RTLD_DEFAULT, "environ"),
-                copied ? copied : "(null)");
-#endif
     CHECK(SDL_Init(SDL_INIT_VIDEO));
     std::printf("gpu_triangle: SDL %d, video driver %s\n", SDL_GetVersion(), SDL_GetCurrentVideoDriver());
 
@@ -243,6 +237,9 @@ int main(int argc, char** argv) {
     Uint32 frames = 0, second_frames = 0, first_second_frames = 0, second = 0;
     Uint32 screen_width = 0, screen_height = 0;
     bool quit = false;
+    const char* const limit = std::getenv("GPU_TRIANGLE_FPS");
+    const Uint64 pace = limit && std::atoi(limit) > 0 ? SDL_NS_PER_SECOND / std::atoi(limit) : 0;
+    Uint64 next_frame = 0;
     while (!quit && SDL_GetTicksNS() - start < static_cast<Uint64>(seconds) * SDL_NS_PER_SECOND) {
         for (SDL_Event event; SDL_PollEvent(&event);) {
             quit |= event.type == SDL_EVENT_QUIT;
@@ -294,6 +291,12 @@ int main(int argc, char** argv) {
             SDL_PutAudioStreamData(tone, samples, sizeof samples);
         }
 
+        if (pace) {
+            const Uint64 now = SDL_GetTicksNS();
+            if (now < next_frame) SDL_DelayPrecise(next_frame - now);
+            else next_frame = now;  // late: no catching up
+            next_frame += pace;
+        }
         SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device);
         CHECK(commands);
         SDL_GPUTexture* screen = nullptr;
