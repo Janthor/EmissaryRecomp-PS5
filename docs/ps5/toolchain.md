@@ -10,7 +10,7 @@ Medido em 2026-12-28 na máquina de desenvolvimento: CachyOS, 12 threads, 15 GB 
 |---|---|
 | Tradutor (C#) no PC | Compila, 0 avisos e 0 erros |
 | Runtime + Aurora + testes no PC, sem o jogo | Compila, com 4 executáveis de teste quebrados no upstream (seção 3) |
-| Traduzir o Brawl e ligar o jogo no PC | Traduz, compila e liga (seção 4). O jogo ainda não foi aberto |
+| Traduzir o Brawl e ligar o jogo no PC | Traduz, compila, liga e joga (seção 4) |
 | Tempo e RAM do build completo do jogo | Medido (seção 4) |
 | SDK do PS5 + RADV + título | Compila e roda no FW 14.42 (`gpu-gate.md`) |
 | Runtime do EmissaryRecomp para PS5 | Não tentado; o CMake recusa a plataforma (`inventario.md`, risco 2) |
@@ -74,6 +74,19 @@ Medido em 2026-12-28, vanilla, revisão 2, 4 jobs, com a memória do build limit
 | Retraduzir, compilar 2 objetos e ligar | 116 s | 4939 MiB | Usou o limite de 1 GiB de swap, sem faltar memória |
 
 O executável `build/native/WiiCompiled` tem 228 MB, com os símbolos. O que vai para a memória: `.text` 139,1 MB, `.rodata` 30,1 MB, `.eh_frame` 8,8 MB, `.data` 3,6 MB e `.bss` 15,0 MB, perto de 197 MB.
+
+Para jogar:
+
+```sh
+cd <raiz>/EmissaryRecomp/build/native
+env -u VK_DRIVER_FILES -u VK_LOADER_LAYERS_ENABLE -u VK_ADD_LAYER_PATH ./WiiCompiled
+```
+
+O shell desta máquina pode trazer essas três variáveis de outro projeto; com elas, o jogo para em `SDL_HINT_GPU_DRIVER vulkan unsupported!`. Medido em 2026-12-28: 60 fps numa luta (média de 16,71 ms por frame, pior frame 69,4 ms) e pico de 470 MB de RAM.
+
+Arquivos de save que faltam no primeiro uso (`autosv0.bin`, `banner.bin`, `collect.vff`) e `startup/smash_ball.png` aparecem como falha no log do boot. São normais.
+
+Testes automáticos usam uma pasta de usuário separada (`build/qa-pc`), nunca a `build/native/UserData`, que é da pessoa. O processo não pode ser fechado sem ver se ela está jogando.
 
 - Qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo.
 - O upstream não ligava sem o core do Brawl Online, que é o padrão (`--brawl-online=off`): 42 símbolos indefinidos, com GNU ld e com lld. Corrigido em `brawl_online_core.cpp`, com respostas vazias quando `MKW_BRAWL_ONLINE_CORE` não existe. O build com o core só passou por checagem de sintaxe.
