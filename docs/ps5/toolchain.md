@@ -320,10 +320,13 @@ Pedido da pessoa responsável em 2026-12-29, quando desligou as confirmações d
 
 - **Apagar: nunca**, nem o que é nosso. O que sobrar de um teste é renomeado e listado no relatório; quem apaga é a pessoa, ou um agente com autorização dela para aquele arquivo.
 - **Escrever, regravar e renomear: só dentro de `/data/homebrew/PPSA99412` e `/data/homebrew/PPSA99413`.** Antes de regravar, cópia no PC conferida por sha256.
-- **`userdata` da pessoa** (save, mods, configuração): só renomear a pasta inteira e devolver. O teste usa um `userdata` próprio. No fim, conferir por sha256 contra a cópia.
+- **`userdata` da pessoa** (save, mods, configuração): só renomear a pasta inteira e devolver, nunca escrever nela. Durante o teste ela se chama `userdata.pessoa-<tarefa>`: só `userdata` e nomes que começam com `userdata.pessoa` são protegidos. O teste prepara os arquivos dele em `userdata.teste-<tarefa>` e só então troca as pastas; depois da troca, o `userdata` do teste também não aceita escrita. No fim, conferir por sha256 contra a cópia.
+- **Mudança só pelas ferramentas MCP do ps5upload.** `curl` ou script contra o motor (porta 19113) ou contra o console serve só para ler: nada de POST, FTP ou envio ao carregador de ELF. A trava não vê o Bash.
 - **Fechar: só os nossos dois títulos.** Outro jogo ou aplicativo aberto é motivo para parar e avisar.
 - **Nunca:** desligar, reiniciar ou suspender o console, restaurar ou apagar save do sistema, desinstalar ou desregistrar título, limpar disco, matar processo, rodar comando no console, mudar o autoload ou os payloads.
 - O relatório lista cada escrita, renomeação e fechamento, com o caminho.
+
+Quem impõe isso é `.claude/hooks/trava-do-console.py`, ligado em `.claude/settings.json` da raiz de trabalho: a leitura passa, a escrita passa só nas nossas pastas, e o resto pergunta à pessoa ou é negado. Uma negação é para parar e relatar, não para tentar por outro caminho.
 
 ### Ler o klog
 
