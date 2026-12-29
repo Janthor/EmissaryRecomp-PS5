@@ -15,8 +15,8 @@ Escrito em 2026-12-29, 20 h 30. Trocar este bloco a cada marco: a pessoa respons
 **Em aberto, nesta ordem, um agente por tarefa:**
 
 1. **6.7, rollback até a janela do PC, 7 quadros, se possível** (pedido da pessoa responsável; `planos/6.7-velocidade.md`, "Caminho até a janela do PC"). Tudo no PC primeiro, um de cada vez, porque compilar estraga a medida:
-   - **Passo d5, primeira medida:** `qa`, duas variáveis que já existem, sem compilar.
-   - **Passo d4, o pico do JIT:** `dev-plataforma`, tarefa 1, medir a causa.
+   - **Passo d5, primeira medida (em andamento):** `qa`, duas variáveis que já existem, sem compilar. Worktree `wt-6.7g-refeitos`, branch `ps5-6.7g-refeitos`.
+   - **Passo d4, o pico do JIT:** `dev-plataforma`, tarefa 1, medir a causa. Só começa depois da medida do d5.
    - JIT e TLS nativa já estão em `ps5`, medidos no jogo: o quadro refeito caiu de 4,63 para 3,75 ms, com os mesmos hashes do PC. O JIT fica ligado por padrão; `BRAWL_JIT=0` desliga.
    - O título com os dois é `wt-6.7f-tls-jogo/build/titulo-6.7f-jogo/PPSA99412` (`90e0bd6`). **Não está no console da pessoa:** falta uma luta normal com ele e resolver o pico.
    - Antes de cada rodada: cópia nova do `userdata` e a trava ligada. O `userdata` da pessoa tem 14 GB, 8 deles do cartão SD montado, em `Cache`.
