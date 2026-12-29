@@ -87,8 +87,8 @@ void Ps5DrawMods(const MK::Nav& nav, bool triangle) {
     const auto build = [&](const std::string& label, const std::string& folder) {
         const bool chosen = folder == (playing.empty() ? "vanilla" : playing);
         MenuRow row{label, chosen ? "PLAYING" : "CHOOSE",
-                    folder == "vanilla" ? "The game without a build from the card. File mods still apply."
-                                        : "The build in userdata/SD/" + folder + ". Choosing it turns the others off.",
+                    folder == "vanilla" ? "The game without a mod pack from the card. File mods still apply."
+                                        : "The mod pack in userdata/SD/" + folder + ". Choosing it turns the others off.",
                     [folder, chosen](int step) {
                         if (step != 0 || chosen) return;
                         if (!RuntimeConfigFile::SetModsSdCodes(folder))
@@ -97,8 +97,8 @@ void Ps5DrawMods(const MK::Nav& nav, bool triangle) {
         row.action = true;
         rows.push_back(std::move(row));
     };
-    heading("BUILD: only one plays at a time");
-    build("Brawl, no mod build", "vanilla");
+    heading("MOD PACK: only one plays at a time");
+    build("Brawl, no mod pack", "vanilla");
     for (const std::string& folder : s.builds) build(folder, folder);
     if (!s.files.empty()) heading("FILE MODS: any number");
     for (const Ps5Mods::FileMod& mod : s.files) {
