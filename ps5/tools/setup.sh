@@ -15,6 +15,9 @@ vulkan_revision=7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc
 # PS5_Vulkan pins these two itself; the check below fails when they stop matching
 mesa_revision=1ba9874f478657ccf6da72ce55f0260164cc0bd0
 sdk_revision=b83202be73e930050e00de0f1b4d9ec46c0391bf
+# The SDK the titles link, newer than RADV's: that one has no ps5_vrange_commit nor ps5_localeconv,
+# and hands out direct memory with its old contents
+title_sdk_revision=88d6e41ec7ee7e76d871ff14cd78b5cc4c8e5989
 
 zlib_file=zlib-1.3.2.tar.gz
 zlib_url=https://github.com/madler/zlib/releases/download/v1.3.2/$zlib_file
@@ -51,18 +54,20 @@ fetch() { # fetch URL SHA256 FILE
     fi
 }
 
-checkout() { # checkout NAME REVISION: only that commit, not the history
-    local path=$dir/$1
+checkout() { # checkout NAME REVISION...: only those commits, not the history; the last one checked out
+    local path=$dir/$1 revision
     [[ -d $path/.git ]] || git init -q "$path"
-    git -C "$path" cat-file -e "$2^{commit}" 2> /dev/null ||
-        git -C "$path" fetch -q --depth 1 "https://github.com/mihawk-99/$1.git" "$2"
-    git -C "$path" rev-parse -q --verify HEAD > /dev/null || git -C "$path" checkout -q --detach "$2"
+    for revision in "${@:2}"; do
+        git -C "$path" cat-file -e "$revision^{commit}" 2> /dev/null ||
+            git -C "$path" fetch -q --depth 1 "https://github.com/mihawk-99/$1.git" "$revision"
+    done
+    git -C "$path" rev-parse -q --verify HEAD > /dev/null || git -C "$path" checkout -q --detach "$revision"
 }
 
 say "sources in $dir"
 checkout PS5_Vulkan $vulkan_revision
 checkout PS5_Mesa $mesa_revision
-checkout PS5_PayloadSDK $sdk_revision
+checkout PS5_PayloadSDK $sdk_revision $title_sdk_revision
 vulkan=$dir/PS5_Vulkan
 # Only PS5_Vulkan is used from its working tree; the other two are exported at the pin
 [[ $(git -C "$vulkan" rev-parse HEAD) == "$vulkan_revision" ]] || fail "$vulkan is not at $vulkan_revision"
@@ -85,7 +90,16 @@ WRAPPER
 printf '#!/bin/sh\nexec ninja -j%s "$@"\n' "$jobs" > "$toolchain/ninja"
 chmod +x "$toolchain/ps5-clang" "$toolchain/ninja"
 
-say "payload SDK, zlib and libc.prx"
+say "payload SDK for the titles"
+title_sdk=$toolchain/ps5-payload-sdk
+if [[ ! -f $title_sdk/.ps5-sdk-revision || $(< "$title_sdk/.ps5-sdk-revision") != "$title_sdk_revision" ]]; then
+    tree=$(mktemp -d)
+    trap 'rm -rf -- "$tree"' EXIT
+    git -C "$dir/PS5_PayloadSDK" archive $title_sdk_revision | tar -x -C "$tree"
+    bash "$tree/platform/tools/setup-sdk.sh" "$title_sdk" $title_sdk_revision "$toolchain/dl"
+fi
+
+say "RADV's payload SDK, zlib and libc.prx"
 # zlib.net does not resolve everywhere; PS5_Vulkan accepts the archive when it is already there
 fetch $zlib_url $zlib_hash "$vulkan/.deps/native/zlib/$zlib_file"
 BUILD_JOBS=$jobs bash "$vulkan/tools/setup-native-dependencies.sh" > /dev/null
@@ -101,4 +115,4 @@ PS5_CLANG=$toolchain/ps5-clang NINJA=$toolchain/ninja bash "$vulkan/tools/build-
 
 say "ready. For a title's build:"
 printf 'export PS5_VULKAN_DIR=%q\nexport PS5_PAYLOAD_SDK=%q\nexport PS5_CLANG=%q\n' \
-    "$vulkan" "$vulkan/.deps/native/ps5-payload-sdk" "$toolchain/ps5-clang"
+    "$vulkan" "$title_sdk" "$toolchain/ps5-clang"

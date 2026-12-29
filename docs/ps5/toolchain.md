@@ -73,7 +73,8 @@ Não é preciso instalar o .NET no sistema. `ccache` não está instalado; ajuda
 |---|---|
 | `PS5_Vulkan` | `7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc` |
 | `PS5_Mesa` | `1ba9874f478657ccf6da72ce55f0260164cc0bd0` |
-| `PS5_PayloadSDK` (fork Mihawk), pelo PS5_Vulkan | `b83202be73e930050e00de0f1b4d9ec46c0391bf` |
+| `PS5_PayloadSDK` (fork Mihawk), para o RADV, pelo PS5_Vulkan | `b83202be73e930050e00de0f1b4d9ec46c0391bf` |
+| `PS5_PayloadSDK` (fork Mihawk), para os títulos, em `ref/toolchain/ps5-payload-sdk` | `88d6e41ec7ee7e76d871ff14cd78b5cc4c8e5989` |
 | `PS5_VulkanTemplate` | `91179df760df1e6c6f2d4d172bc435319d79ff3c` |
 
 Os quatro ficam lado a lado, porque os scripts procuram os vizinhos por caminho relativo.
@@ -84,7 +85,9 @@ Os quatro ficam lado a lado, porque os scripts procuram os vizinhos por caminho 
 ps5/tools/setup.sh            # monta ../ref; outra pasta como argumento, JOBS=n para limitar (padrão 5)
 ```
 
-O script baixa as três primeiras revisões da tabela, o zlib e o `compiler-rt`, confere os hashes e gera o SDK, o `libc.prx`, o `ps5-native-tool` e o RADV release. Ao final, imprime as variáveis para o build de um título. O que já está na revisão certa não é refeito.
+São dois SDKs. O do RADV é antigo para o port: não tem `ps5_vrange_commit` nem `ps5_localeconv` e não zera a memória direta que entrega. O PS5_WindWakerHD faz o mesmo, com o RADV num SDK e o título em outro mais novo.
+
+O script baixa as revisões da tabela (menos o PS5_VulkanTemplate), o zlib e o `compiler-rt`, confere os hashes e gera o SDK, o `libc.prx`, o `ps5-native-tool` e o RADV release. Ao final, imprime as variáveis para o build de um título. O que já está na revisão certa não é refeito.
 
 Medido em 2026-12-28, em pasta vazia, com 5 jobs: 1 min 58 s e 2,1 GB. O `libc.prx` saiu com o SHA-256 que o PS5_Vulkan documenta (`e6ff45d1...a0036`).
 
