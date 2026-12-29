@@ -18,6 +18,7 @@
 #include "brawl_dirty_memory.h"
 #include "isa/ppc_isa_crv.h"  // MKW_LEAN_FLAGS
 #include "jit/jit_exec_memory.h"
+#include "lean_window.h"
 #include "memory_access.h"
 #include "recomp_mod_loader.h"
 #include "../ppc_interpreter_diag.h"
@@ -1098,11 +1099,11 @@ bool BuildShared() {
             a.mov(rsi, kFrame);
             a.mov(rdi, a.qword[rsp + kOutAtBlock]);
         }
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(MKW_JIT_OPTIONAL_CALLS)
         // Win64 without the function tables (BRAWL_JIT_DIRECT_CALLS=0): no exception may unwind this frame, so what the
         // continuation throws is caught and stored in the state, and the C++ that called the trampoline rethrows it once the
         // trampoline has returned. With them (WinFrames) the exception unwinds through it, as on Linux.
-        CallFar(a, WinFrames() ? reinterpret_cast<const void*>(&JitDirectContinue)
+        CallFar(a, kDirectCalls ? reinterpret_cast<const void*>(&JitDirectContinue)
                                : reinterpret_cast<const void*>(&JitDirectContinueCaught));
 #else
         CallFar(a, reinterpret_cast<const void*>(&JitDirectContinue));
@@ -3250,6 +3251,9 @@ const JitBackend* JitX64Backend() {
         if (!JitExecMemory::Available()) return nullptr;
         if (!BuildShared()) return nullptr;
         g_backend.enterDirect = x64::g_shared.enterDirect;
+#if defined(MKW_PLATFORM_PS5)
+        std::printf("jit: on, direct calls %d, aliased window %d\n", x64::kDirectCalls ? 1 : 0, LeanWindow::g_aliased ? 1 : 0);
+#endif
         return &g_backend;
     }();
     return backend;

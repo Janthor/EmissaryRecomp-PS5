@@ -12,6 +12,9 @@ add_subdirectory("${runtime}/third_party/gekkonet/GekkoLib" "${CMAKE_CURRENT_BIN
 target_include_directories(GekkoNet PRIVATE "${runtime}/third_party/gekkonet_compat")
 
 add_library(mkw_runtime_common OBJECT ${SOURCES})
+if(MKW_JIT)
+    target_include_directories(mkw_runtime_common SYSTEM PRIVATE "${MKW_JIT_XBYAK_DIR}")
+endif()
 target_include_directories(mkw_runtime_common PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/ps5-runtime-config"
     "${runtime}/include" "${runtime}/src" "${runtime}/.." "${runtime}/../aurora-main/include")
 target_compile_features(mkw_runtime_common PRIVATE cxx_std_20)

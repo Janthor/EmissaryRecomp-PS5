@@ -18,6 +18,11 @@
 #ifndef MKW_JIT
 #define MKW_JIT 0
 #endif
+// MKW_JIT_OPTIONAL_CALLS: a System V host whose jit_enter_direct catches what its continuation throws when kDirectCalls is
+// off, as Windows does (jit_x64.h). The PS5; a PC build may set it to run the console's mode.
+#if defined(MKW_PLATFORM_PS5) && !defined(MKW_JIT_OPTIONAL_CALLS)
+#define MKW_JIT_OPTIONAL_CALLS 1
+#endif
 
 namespace PpcInterpreter::detail {
 
@@ -264,7 +269,7 @@ struct DirectEnterState {
     uint64_t* insnCount;
     void* threadState;
     const FastEntrySlot* fastEntries;
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(MKW_JIT_OPTIONAL_CALLS)
     // What jit_enter_direct's continuation threw (JitDirectContinueCaught), for enterDirect's caller to rethrow
     // (RethrowDirectPending): on Windows no exception unwinds a frame of JIT code.
     std::exception_ptr pending;
@@ -342,7 +347,7 @@ inline bool JitBlocksMayRun(const CpuContext* c) noexcept { return MKW_LEAN_FLAG
 // thread's). May throw: on Linux x86-64 the exception unwinds through the blocks' FDE; on Windows the trampoline calls
 // JitDirectContinueCaught instead.
 void JitDirectContinue(DirectEnterState* state, Frame* f, uint64_t statusAndNext, JitLink* link);
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(MKW_JIT_OPTIONAL_CALLS)
 // What jit_enter_direct's slow exit calls on Windows instead, where JIT code has no unwind tables, so that no exception may
 // unwind a frame of it (docs/jit-design.md, rule 4): JitDirectContinue, with whatever it throws caught into state->pending.
 // The C++ that called enterDirect rethrows it once the trampoline has returned (RethrowDirectPending).
@@ -351,7 +356,7 @@ void JitDirectContinueCaught(DirectEnterState* state, Frame* f, uint64_t statusA
 // After enterDirect has returned: rethrows what JitDirectContinueCaught caught (Windows). Nothing on other hosts, where the
 // exception has already unwound through the trampoline.
 inline void RethrowDirectPending(DirectEnterState& state) {
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(MKW_JIT_OPTIONAL_CALLS)
     if (__builtin_expect(state.pending != nullptr, 0)) {
         std::exception_ptr pending = std::move(state.pending);
         state.pending = nullptr;

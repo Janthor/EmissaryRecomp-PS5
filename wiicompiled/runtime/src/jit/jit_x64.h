@@ -61,7 +61,9 @@ inline constexpr bool kWin64 = false;
 // exception unwind through blocks. Linux x86-64: unwound via per-chunk .eh_frame FDEs. Windows x64: via function tables
 // (RtlAddFunctionTable, jit_x64.cpp), unless BRAWL_JIT_DIRECT_CALLS=0 (decided once, at start-up): then blocks run at the
 // trampoline's level and every call into C++ or translated code goes through a noexcept shim, as with no tables.
-#if defined(__linux__) && defined(__x86_64__)
+#if defined(MKW_JIT_OPTIONAL_CALLS)
+inline constexpr bool kDirectCalls = false;  // no unwind tables: every call goes through a shim
+#elif defined(__linux__) && defined(__x86_64__)
 inline constexpr bool kDirectCalls = true;
 #elif defined(_WIN32) && defined(__x86_64__)
 extern const bool kDirectCalls;

@@ -105,10 +105,10 @@ if(MKW_LEAN_MEMORY AND MKW_FLAT_MEMORY)
 endif()
 
 # MKW_JIT (src/jit, docs/jit-design.md): guest code with no translation (Gecko code, plugins, patched functions) is
-# compiled to host code at run time instead of interpreted. x86-64 on Linux and Windows, with lean memory (the compiled
-# code addresses guest memory through the window base). BRAWL_JIT=0 turns it off at run time, -DMKW_JIT=OFF at build
+# compiled to host code at run time instead of interpreted. x86-64 on Linux, Windows and the PS5, with lean memory (the
+# compiled code addresses guest memory through the window base). BRAWL_JIT=0 turns it off at run time, -DMKW_JIT=OFF at build
 # time.
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64|X86_64)$" AND (MKW_PLATFORM_WINDOWS OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64|X86_64)$" AND (MKW_PLATFORM_WINDOWS OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR MKW_PLATFORM_PS5)
         AND MKW_LEAN_MEMORY)
     set(MKW_JIT_DEFAULT ON)
     set(MKW_JIT_SUPPORTED TRUE)

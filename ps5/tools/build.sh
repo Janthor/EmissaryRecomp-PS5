@@ -45,7 +45,7 @@ cmake -G Ninja -S "$root/wiicompiled/runtime" -B "$build" \
     -DCMAKE_PROJECT_mkw_recompiled_INCLUDE="$root/ps5/cmake/ps5-title.cmake" \
     -DPS5_PORT_DIR="$root" -DPS5_VULKAN_DIR="$vulkan" -DPS5_CONSOLE_OBJECT="$console" \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAKEFILE=OFF \
-    -DMKW_BUILD_PRODUCTS=OFF -DMKW_BUILD_INTERPRETER_TESTS=ON
+    -DMKW_BUILD_PRODUCTS=OFF -DMKW_BUILD_INTERPRETER_TESTS=ON -DMKW_JIT=ON
 targets=("${tests[@]/#/mkw_}")
 [[ $# -gt 0 ]] || set -- "${libraries[@]}" "${targets[@]/%/_tests}"
 # -k 0: one test that fails to link must not hide the others
