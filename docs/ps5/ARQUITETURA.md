@@ -55,7 +55,7 @@ Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 | Direta | 12 GiB | janela do guest, heap (`malloc`), RADV, pilhas de threads e de fibras |
 | Flexível | 448 MiB, cerca de 403 livres | imagem do ELF e o que o sistema exigir |
 
-O `param.json` pode pedir até 1 GiB de flexível (`kernel.flexibleMemorySize: 1073741824`); a diferença sai da direta. O PS5_WindWakerHD e o título do portão gráfico pedem assim. Fonte: comentário do `new-title.py` do PS5_VulkanTemplate; o efeito não foi medido por nós.
+O `param.json` pode pedir até 1 GiB de flexível (`kernel.flexibleMemorySize: 1073741824`); a diferença sai da direta. O PS5_WindWakerHD e o título do portão gráfico pedem assim. Fonte: comentário do `new-title.py` do PS5_VulkanTemplate; o efeito não foi medido por nós. O título do portão abriu com 1 GiB no 14.42, mas as notas da `1.0.0-rc.3` do ProsperoSunshine dizem que o 13.42 recusa esse valor com `CE-105773-3` e aceita 512 MiB. Se o port for distribuído para outros firmwares, conferir.
 
 O ELF vai conter todo o código traduzido. O tamanho dele e de onde sai essa memória não foram medidos; é a primeira medida da Fase 2.
 
