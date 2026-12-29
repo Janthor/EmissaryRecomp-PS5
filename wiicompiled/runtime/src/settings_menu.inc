@@ -482,6 +482,11 @@ void CheatRows(std::vector<MenuRow>& rows) {
     auto& cheats = Gecko::Cheats();
     const bool available = Gecko::CheatsAvailable();
     int needValues = 0;
+#if defined(MKW_PS5_TITLE)  // each game keeps its own list: say whose this is
+    const std::string file = std::filesystem::path(Gecko::CheatFile()).filename().string();
+    rows.push_back({"Cheats of " + Ps5Mods::CheatGame(file), "", "Each game keeps its own, in userdata/Cheats/" + file + ".",
+                    [](int) {}, false});
+#endif
     // Hundreds of codes: A switches one, left / right jump a page. Codes still holding XXXXXXXX placeholders stay in
     // the file only.
     for (size_t i = 0; i < cheats.size(); ++i) {
@@ -505,8 +510,8 @@ void CheatRows(std::vector<MenuRow>& rows) {
     }
 #if defined(MKW_PLATFORM_PS5)  // no file manager: the file is copied to the console from a PC
     (void)needValues;
-    if (rows.empty())
-        rows.push_back({"No cheats yet", "", "Gecko codes go in userdata/Cheats/RSBE01.ini on the console; they show up the next time the game is opened.",
+    if (rows.size() == 1)  // the game's name only
+        rows.push_back({"No cheats yet", "", "Gecko codes go in userdata/Cheats/" + file + " on the console; they show up the next time the game is opened.",
                         [](int) {}, false});
 #else
     rows.push_back({"Add cheats", "OPEN FILE",

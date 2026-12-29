@@ -57,6 +57,14 @@ int main() {
         fs::permissions(mods / "a-skin", fs::perms::owner_all);
     }
 
+    // Cheats: Brawl (no codes, or userdata/Codes) keeps the PC's file, each card pack has its own
+    const fs::path card = fs::path(home) / "SD";
+    assert(Ps5Mods::CheatFileName(Ps5Mods::CardPack({}, card)) == "RSBE01.ini");
+    assert(Ps5Mods::CheatFileName(Ps5Mods::CardPack(fs::path(home) / "Codes" / "RSBE01.gct", card)) == "RSBE01.ini");
+    assert(Ps5Mods::CheatFileName(Ps5Mods::CardPack(card / "Project+" / "RSBE01.GCT", card)) == "RSBE01-Project+.ini");
+    assert(Ps5Mods::CheatFileName(Ps5Mods::CardPack(card / "RSBE01" / "RSBE01.GCT", card)) == "RSBE01-RSBE01.ini");
+    assert(Ps5Mods::CheatGame("RSBE01.ini") == "Brawl" && Ps5Mods::CheatGame("RSBE01-P+Ex.ini") == "P+Ex");
+
     fs::remove_all(home);
     std::puts("mods_test: ok");
     return 0;
