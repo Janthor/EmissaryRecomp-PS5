@@ -8,20 +8,22 @@ Marcas: `[ ]` a fazer, `[~]` em andamento, `[x]` feito, `[!]` bloqueado. "Dep." 
 
 ## Retomar daqui
 
-Escrito em 2026-12-29, 13 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
+Escrito em 2026-12-29, 16 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
 
-**Pronto:** Brawl jogável no PS5 (Fase 4). Project+ abre e luta a 59,9 fps com 2 lutadores, só com o interpretador. O rollback funciona no console e concorda com o PC, mas é lento. O PS5 lê o adaptador de GameCube.
+**Pronto:** Brawl jogável no PS5 (Fase 4). A tela inicial escolhe entre Brawl puro, Project+, P+Ex e Brawl Minus, todos a 59,9 fps com 2 lutadores, só com o interpretador, e liga ou desliga mods de arquivo (5.4 e 5.5). O rollback funciona no console e concorda com o PC, mas é lento. O PS5 lê o adaptador de GameCube.
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
-1. **5.4, gerenciador de mods:** funciona no console e está instalado no jogo da pessoa. Faltam duas correções, na worktree `wt-5.4-gestor-de-mods`: o Brawl Minus trava e os mods de arquivo não têm efeito. `planos/5.4-gestor-de-mods.md`, "Onde parou".
-2. **5.5, mods de teste:** o save passou no PC e no console. O P+Ex luta a 59,9 fps no console; o Minus depende da correção acima.
-3. **4.12 (c), driver do adaptador de GameCube:** falta escrever. `planos/4.12-adaptador-gamecube.md`, passo (c). O teste final precisa da pessoa com o controle na mão.
-4. **6.7, velocidade do quadro refeito:** faltam o amostrador, a afinidade e o título de medidas. `planos/6.7-velocidade.md`.
+1. **4.12 (c), driver do adaptador de GameCube:** falta escrever. `planos/4.12-adaptador-gamecube.md`, passo (c). O teste final precisa da pessoa com o controle na mão.
+2. **6.7, velocidade do quadro refeito:** faltam o amostrador, a afinidade e o título de medidas. `planos/6.7-velocidade.md`.
 
-5.4 e 6.7 usam a mesma pasta de build do PS5 (`wt-4.8-traducao/build/ps5-game`), uma de cada vez.
+As duas usam a mesma pasta de build do PS5 (`wt-4.8-traducao/build/ps5-game`), uma de cada vez. Ela está com o título da 5.4, sem a spec do P+.
 
-**No console:** o jogo da pessoa abre no Brawl puro, com o save dela conferido por hash. Os três pacotes e o metal-mario (desligado) estão no `userdata` dela. Cópia do save, do `Config.toml` e do título anterior em `ref/mods/backup-console-2026-12-29/`. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a sonda USB.
+**No console:** o título da 5.4, com o `userdata` da pessoa como ela deixou: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. O save foi conferido por hash. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/` e `-29b/`. A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
+
+**Permissões no console:** apagar, regravar e fechar título pelo ps5upload pede confirmação na tela da pessoa, e um pedido sem resposta volta como falha. Avisar antes e juntar os pedidos.
+
+**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a sonda USB.
 
 **Sem resposta da pessoa:** apagar as nove `shot_*.bmp` antigas da pasta do jogo no console. Não apagar sem isso.
 
@@ -113,8 +115,8 @@ Saída: partida de P+ a 60 fps, sem divergência de checksum contra o replay.
 - [x] 5.1 SD virtual em `/app0/userdata`: o P+ abre e luta a 59,9 fps com 2 lutadores, só com o interpretador
 - [ ] 5.2 P+ 3.2.1 com code variants (suspensa: não resolveria o rollback sozinha, 6.4; depende da 6.7)
 - [ ] 5.3 Medida e checksum contra o PC
-- [~] 5.4 Gerenciador de mods na tela inicial, antes de o jogo abrir, pedido da pessoa responsável (`planos/5.4-gestor-de-mods.md`)
-- [~] 5.5 Mods de teste: P+Ex, Brawl Minus e um mod de arquivo, provados no PC
+- [x] 5.4 Gerenciador de mods na tela inicial, antes de o jogo abrir, pedido da pessoa responsável (`planos/5.4-gestor-de-mods.md`). 2026-12-29: Brawl, Project+, P+Ex, Minus e um mod de arquivo escolhidos e jogados no console; cada jogo com as próprias cheats
+- [x] 5.5 Mods de teste: P+Ex, Brawl Minus e um mod de arquivo. 2026-12-29: o save passa de um para outro no PC e no console; os três pacotes lutam a 59,9 fps com 2 lutadores
 
 ## Fase 6: online
 
