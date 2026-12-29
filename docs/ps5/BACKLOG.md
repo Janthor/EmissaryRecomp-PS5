@@ -8,26 +8,31 @@ Marcas: `[ ]` a fazer, `[~]` em andamento, `[x]` feito, `[!]` bloqueado. "Dep." 
 
 ## Retomar daqui
 
-Escrito em 2026-12-29, 16 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
+Escrito em 2026-12-29, 17 h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
 
-**Pronto:** Brawl jogável no PS5 (Fase 4). A tela inicial escolhe entre Brawl puro, Project+, P+Ex e Brawl Minus, todos a 59,9 fps com 2 lutadores, só com o interpretador, e liga ou desliga mods de arquivo (5.4 e 5.5). O rollback funciona no console e concorda com o PC, mas é lento. O PS5 lê o adaptador de GameCube.
+**Pronto:** Brawl jogável no PS5 (Fase 4). A tela inicial escolhe entre Brawl puro, Project+, P+Ex e Brawl Minus, todos a 59,9 fps com 2 lutadores, só com o interpretador, e liga ou desliga mods de arquivo (5.4 e 5.5). O rollback funciona no console e concorda com o PC, mas é lento. O controle de GameCube funciona pelo adaptador (4.12): a pessoa jogou duas lutas inteiras com ele.
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
-1. **4.12 (c), driver do adaptador de GameCube:** falta escrever. `planos/4.12-adaptador-gamecube.md`, passo (c). O teste final precisa da pessoa com o controle na mão.
-2. **6.7, velocidade do quadro refeito:** faltam o amostrador, a afinidade e o título de medidas. `planos/6.7-velocidade.md`.
+1. **6.7, velocidade do quadro refeito:** faltam o amostrador, a afinidade e o título de medidas. `planos/6.7-velocidade.md`.
+2. **Congelamento abaixo:** esperar que se repita, com a vigia ligada (`ps5/tests/vigia.py <console> <pasta>`, só leitura). Não há o que corrigir sem uma segunda ocorrência.
 
-As duas usam a mesma pasta de build do PS5 (`wt-4.8-traducao/build/ps5-game`), uma de cada vez. Ela está com o título da 5.4, sem a spec do P+.
+A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada vez. Ela está com o título da 4.12, sem a spec do P+.
 
-**No console:** o título da 5.4, com o `userdata` da pessoa como ela deixou: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. O save foi conferido por hash. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/` e `-29b/`. A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
+**No console:** o título da 4.12 (`eboot.bin` sha256 `5a6ee109…`), com o `userdata` da pessoa: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/`, `-29b/` e `-29c/` (a última é de antes da 4.12; ela jogou depois). A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
 
 **Permissões no console:** apagar, regravar e fechar título pelo ps5upload pede confirmação na tela da pessoa, e um pedido sem resposta volta como falha. Avisar antes e juntar os pedidos.
 
-**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a sonda USB.
+**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é o `gpu_triangle` com o registro dos controles. `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`.
 
 **Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
 
-**Congelamento, 2026-12-29, causa desconhecida:** Project+, Yoshi's Story, Pikachu (jogador 1, controle de GameCube) contra Zelda (CPU), com o título da branch `ps5-4.12-adaptador-gc`. A imagem parou na entrada da Zelda, às 16:34:22, com o processo vivo e sem queda. O sistema já mostrava disco preso antes: um `fsync` do `kstuff.elf` começou às 16:29:55 e só voltou ao fechar o jogo (`fsync slow ms=745154`), e o ps5upload respondia `busy` desde 16:31:06. O "Erro no software do sistema" ao fechar é do `SceVoiceAndAgent` do console, não do jogo. Não há erro do adaptador no log, mas o driver não está descartado. Registros em `wt-4.12-adaptador-gc/build/qa-4.12c/travamento/`.
+**Congelamento, 2026-12-29, causa desconhecida, visto uma vez:** Project+, Yoshi's Story, Pikachu (jogador 1, controle de GameCube) contra Zelda (CPU), com o título da 4.12. A imagem parou na entrada da Zelda, às 16:34:22, com o processo vivo e sem queda. O sistema já mostrava disco preso antes: um `fsync` do `kstuff.elf` começou às 16:29:55 e só voltou ao fechar o jogo (`fsync slow ms=745154`), e o ps5upload respondia `busy` desde 16:31:06. O "Erro no software do sistema" ao fechar é do `SceVoiceAndAgent` do console, não do jogo. Registros em `wt-4.12-adaptador-gc/build/qa-4.12c/travamento/`.
+
+- **Não se repetiu** nas três lutas seguintes com os mesmos personagens e estágio, a última com o adaptador retirado e reposto. Nenhum `fsync slow` nem `busy` nelas (`rodada-2/`).
+- **Driver do adaptador: não descartado, sem prova contra ele.** Não há erro dele no log, e um `fsync slow` de 33,7 s já tinha aparecido às 08:30, antes de o driver existir (`wt-2.8-jogo/build/qa-4.9/cal.klog`, linha 1682).
+- **Outros suspeitos:** o ProsperoSunshine com o Moonlight, abertos no congelamento e também no travamento das 00:35 (`toolchain.md`, seção 6), e o `kstuff`.
+- **Se voltar:** não fechar o jogo; anotar a hora e se o ps5upload responde. O teste seguinte é a mesma luta sem o Moonlight e, depois, sem o adaptador.
 
 ## Fase 0: planejamento
 
@@ -100,7 +105,7 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [x] | 4.9 | Atraso do controle, pedido da pessoa responsável (`planos/4.9-atraso.md`). 2026-12-29: de até 150 ms crescentes para 14,7 ms fixos entre o quadro pronto e a tela, em 3x. Aprovado pela pessoa responsável | dev-plataforma | 4.8 |
 | [x] | 4.10 | Saída acima de 1080p, 120 Hz e VRR, pedido da pessoa responsável (`planos/4.10-120hz-vrr.md`). 2026-12-29: Brawl a 120 quadros por segundo com VRR, movimento e atraso aprovados pela pessoa responsável. 1440p e 4K a 120 e 1080p a 60 também abrem. Padrão: 60 FPS e tela de 60 Hz | dev-graficos | 4.4, 4.9 |
 | [x] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`). Menu e save state aprovados no console em 2026-12-29, e as opções de tela aparecem na aba Graphics | dev-plataforma | 4.7, 4.8, 4.10 |
-| [~] | 4.12 | Adaptador de controle de GameCube, pedido da pessoa responsável (`planos/4.12-adaptador-gamecube.md`). Primeiro uma sonda, para saber se o título alcança o USB | dev-plataforma | 4.1 |
+| [x] | 4.12 | Adaptador de controle de GameCube, pedido da pessoa responsável (`planos/4.12-adaptador-gamecube.md`). 2026-12-29: 250 pacotes por segundo sem erro; a pessoa responsável jogou duas lutas de Project+ a 59,9 fps e tirou e pôs os dois cabos em luta, sem botão preso. Um congelamento sem causa conhecida na primeira tentativa ("Retomar daqui"). Falta medir o atraso e usar mais de uma porta | dev-plataforma, qa | 4.1 |
 
 A Fase 4 terminou em 2026-12-29, com a ressalva do cenário pesado na 4.4. O jogo de PC recompilado inteiro da `5309605` dá o mesmo replay da referência nas 4 colunas (405 s de build, pico de 5,6 GB). Em andamento: 5.1 a 5.3, numa rodada só.
 
