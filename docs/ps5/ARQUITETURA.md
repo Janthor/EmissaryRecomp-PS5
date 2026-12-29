@@ -71,6 +71,7 @@ O libco x86-64 que o runtime já traz, sem mudança; `host_context.cpp` só ganh
 - O jogo roda como título na home, montado pelo ShadowMountPlus. Não como payload pelo elfldr.
 - `/app0` é a pasta do título e aceita escrita. Imagem do disco, saves, SD virtual, cache e logs ficam nela.
 - Isso evita pedir privilégio para ver `/data`, que exigiria mais um payload residente.
+- Caminho relativo não abre no console. Todo arquivo é aberto por caminho absoluto (`planos/2.6-cola.md`).
 
 ```
 /app0/eboot.bin
