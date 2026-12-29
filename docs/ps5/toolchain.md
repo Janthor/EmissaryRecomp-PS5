@@ -1,0 +1,135 @@
+# Toolchain: PC Linux e PS5
+
+Medido em 2026-12-28 na máquina de desenvolvimento: CachyOS, 12 threads, 15 GB de RAM (cerca de 4 GB livres durante os testes), clang 23.1.7, CMake e Ninja do sistema. Commit base `1db3728` (v0.7.40).
+
+`<raiz>` é a pasta que contém `EmissaryRecomp/` e `ref/`.
+
+## 1. O que foi provado e o que falta
+
+| Etapa | Situação |
+|---|---|
+| Tradutor (C#) no PC | Compila, 0 avisos e 0 erros |
+| Runtime + Aurora + testes no PC, sem o jogo | Compila, com 4 executáveis de teste quebrados no upstream (seção 3) |
+| Traduzir o Brawl e ligar o jogo no PC | **Não testado: não há dump RSBE01 nesta máquina** |
+| Tempo e RAM do build completo do jogo | **Não medido**, pelo mesmo motivo. É a parte mais pesada |
+| SDK do PS5 + RADV + título | Compila e roda no FW 14.42 (`gpu-gate.md`) |
+| Runtime do EmissaryRecomp para PS5 | Não tentado; o CMake recusa a plataforma (`inventario.md`, risco 2) |
+
+## 2. Medidas
+
+| Passo | Tempo | Disco | Observação |
+|---|---:|---:|---|
+| `tools/build.py` até pedir o disco | 16,5 s | 574 MB (.NET) + 207 MB (downloads) + 47 MB (fonte) | Baixa o .NET SDK 8.0.425 sozinho, com hash fixo. O tradutor leva 8,5 s |
+| Configurar o runtime sem o jogo | 27,9 s | | Baixa as dependências do Aurora |
+| Compilar runtime, Aurora e testes, `-j5` | 98 s | 254 MB | O consumo foi de cerca de 1 GB: a RAM livre caiu de 3850 para 2849 MiB |
+| 67 testes, 5 em paralelo | 94 s | | Dois testes de JIT dominam |
+| SDK do PS5 + RADV (release), 5 jobs | cerca de 5 min | 1,4 GB (`ref/PS5_Vulkan/.deps`) | Mesa: mais 497 MB do clone raso |
+
+Use no máximo `-j5` nesta máquina enquanto houver outros programas abertos. O padrão do upstream é 4 jobs (`-DJOBS`).
+
+## 3. Build e testes no PC sem o jogo
+
+```sh
+cd <raiz>/EmissaryRecomp
+cmake -G Ninja -S wiicompiled/runtime -B build/pc-tests \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DMKW_BUILD_PRODUCTS=OFF -DMKW_FLAT_MEMORY=OFF -DMKW_LEAN_MEMORY=ON \
+  -DMKW_BUILD_INTERPRETER_TESTS=ON -DMKW_BUILD_PSQ_TESTS=ON
+ninja -C build/pc-tests -j5 -k 0
+ninja -C build/pc-tests mkw_cr_logical_tests mkw_cr_field_tests \
+  mkw_module_function_match_tests mkw_host_fma_tests mkw_det_clock_tests
+ctest --test-dir build/pc-tests -j5 --timeout 120
+```
+
+O segundo `ninja` é necessário: o CMake marca esses cinco testes como `EXCLUDE_FROM_ALL`, e sem ele o `ctest` os dá como falha.
+
+### Linha de base dos testes
+
+Com o upstream intocado: **61 de 67 passam**. As 6 falhas são do upstream, não da máquina. Uma mudança nossa não pode aumentar esta lista.
+
+| Teste | Resultado | Causa |
+|---|---|---|
+| `mkw_psq_helpers_tests`, `mkw_psq_scalar_store_tests`, `mkw_psq_scalar_store_lean_tests`, `mkw_psq_reserved_tests` | Não compilam | O header falso `tests/psq_memory/ppc_isa_memory.h` não tem `LeanLoadUnmapped` nem `kLeanZeroRange`, que o header real ganhou |
+| `mkw_guest_memory_map_tests` | Falha 1 verificação | O teste espera ler a MEM1 pelos endereços físicos `0x01C00010` e afins no caminho rápido. O runtime agora devolve 0 para endereço que nenhum BAT mapeia. As 8 vistas de `0x8...` e `0xC...` leem certo |
+| `mkw_save_states_tests` | Aborta | O `Memory::GetPointer` falso do teste aborta num endereço que ele não conhece. A chamada exata não foi investigada |
+
+`mkw_jit_forms_tests` leva cerca de 50 s sozinho e passa de 60 s com outros testes em paralelo. Por isso o `--timeout 120`. No PS5 o JIT fica desligado.
+
+## 4. Build do jogo no PC (ainda não executado)
+
+Precisa de um dump próprio do Brawl USA (RSBE01, revisão 1 ou 2). O runtime lê `.iso`, `.ciso`, `.wbfs`, `.rvz`, `.wia` e `.gcz` direto, então não é preciso extrair nem instalar o Dolphin.
+
+```sh
+cmake -DDISC=/caminho/do/brawl.rvz -DJOBS=4 -P build.cmake
+```
+
+Não é preciso instalar o .NET no sistema. `ccache` não está instalado; ajuda nas recompilações.
+
+## 5. Build para PS5
+
+### Revisões usadas
+
+| Repositório (em `<raiz>/ref/`) | Commit |
+|---|---|
+| `PS5_Vulkan` | `7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc` |
+| `PS5_Mesa` | `1ba9874f478657ccf6da72ce55f0260164cc0bd0` |
+| `PS5_PayloadSDK` (fork Mihawk), pelo PS5_Vulkan | `b83202be73e930050e00de0f1b4d9ec46c0391bf` |
+| `PS5_VulkanTemplate` | `91179df760df1e6c6f2d4d172bc435319d79ff3c` |
+
+Os quatro ficam lado a lado, porque os scripts procuram os vizinhos por caminho relativo.
+
+### Passos
+
+```sh
+cd <raiz>/ref/PS5_Vulkan
+BUILD_JOBS=5 bash tools/setup-native-dependencies.sh
+bash tools/rebuild-libc.sh              # gera runtime/libc.prx, sem arquivo da Sony
+export PS5_CLANG=<raiz>/ref/toolchain/ps5-clang   # ver a armadilha abaixo
+bash tools/build-radv.sh release
+RADV_ARCHIVE=$PWD/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a \
+  bash tools/build-radv-title.sh        # título de teste em dist/PPSA99014
+```
+
+`build-radv.sh` usa todos os núcleos. Para limitar, aponte `NINJA` para um script que chame `ninja -j5 "$@"`.
+
+O `libc.prx` gerado aqui tem o mesmo SHA-256 que o PS5_Vulkan documenta (`e6ff45d1...a0036`).
+
+### Armadilha 1: AVX-512 vindo do `compiler-rt` do sistema
+
+O primeiro título morreu antes do `main`, com SIGILL ("privileged instruction fault") em `__cpu_indicator_init`, numa instrução `vmovdqa64 ..., %zmm1`.
+
+O `radv-link.sh` liga o `libclang_rt.builtins-x86_64.a` do PC. No CachyOS esse pacote é compilado para x86-64-v4, com AVX-512. O Zen 2 do PS5 não tem AVX-512.
+
+Correção: usar o `compiler-rt` do repositório oficial do Arch (x86-64 básico). O script `ref/toolchain/ps5-clang` responde a `--print-resource-dir` com a pasta dessa biblioteca e repassa o resto ao clang do sistema.
+
+- Pacote: `compiler-rt-23.1.7-2-x86_64.pkg.tar.zst`, assinatura conferida com `pacman-key --verify`.
+- `libclang_rt.builtins-x86_64.a`: SHA-256 `913a97621a6d697b30094eb51d6c7ef4dbe99a2b68d4cfd873a797460e8f4b9e`.
+- Ao atualizar o clang, troque o pacote pela mesma versão.
+
+**Regra:** todo ELF do port passa por esta verificação antes de ir ao console. Só as funções `blake3_*_avx512` podem aparecer; o Mesa as escolhe em tempo de execução pelo `cpuid`.
+
+```sh
+llvm-objdump -d --no-show-raw-insn eboot.elf |
+  awk '/^[0-9a-f]+ </{f=$2} /%zmm|%k[1-7]/{c[f]++} END{for(i in c)print c[i],i}'
+```
+
+### Armadilha 2: `zlib.net` pode não responder
+
+Nesta rede o endereço não resolve e o setup para no zlib. Baixe o mesmo arquivo do GitHub e rode o setup outra vez; o script confere o hash.
+
+```sh
+curl -fL -o .deps/native/zlib/zlib-1.3.2.tar.gz \
+  https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
+echo "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16  .deps/native/zlib/zlib-1.3.2.tar.gz" | sha256sum -c
+```
+
+### Armadilha 3: `new-title.py` faz commit
+
+O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identidade do git. Os arquivos já estão completos nesse ponto.
+
+## 6. Levar ao console
+
+1. Envie a pasta do título para `/data/homebrew/<TITLE_ID>` (MCP do ps5upload, `upload_dir`).
+2. Registre com `games_register` na primeira vez. O FTP não é necessário.
+3. Capture o klog na porta 3232 **antes** de lançar.
+4. Lance com `games_launch`. Um erro no retorno não prova que o título não subiu: uma vez veio `launch_sony_error_0x80940033` e o título rodou. Decida pelo klog.

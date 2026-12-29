@@ -1,0 +1,152 @@
+# Arquitetura do port PS5
+
+Decisões da Fase 0, de 2026-12-28. Detalhe e evidência nos documentos citados: `inventario.md`, `horizon.md`, `precedentes.md`, `toolchain.md`, `gpu-gate.md`.
+
+Cada decisão tem um estado:
+
+- **Provada:** rodou no FW 14.42.
+- **Decidida:** a escolha está feita com base em leitura; falta testar no console.
+- **Aberta:** depende de um teste; o plano B está escrito.
+
+## 1. Visão geral
+
+```
+ tradutor (C#, no PC)          código do jogo em C++  ─┐
+                                                       │
+ wiicompiled/runtime   HLE, memória lean, interpretador, rollback
+ wiicompiled/aurora    GX -> SDL_GPU (Vulkan)          │  um só ELF, ligado
+                                                       │  estaticamente
+ ps5/                  cola, SDL PS5, empacotamento   ─┤
+ PS5_Vulkan / Mesa     RADV estático                   │
+ libps5platform        memória direta, threads, klog  ─┘
+                                                       ↓
+                       título instalado: /data/homebrew/<TITLE_ID> = /app0
+```
+
+O PS5 é x86-64, então o C++ traduzido é o mesmo do PC. O port troca só o que toca o sistema.
+
+## 2. Decisões
+
+### 2.1 Gráficos: RADV estático sob o SDL_GPU (provada até o RADV; aberta no SDL_GPU)
+
+O Aurora continua igual. Um driver de vídeo do SDL entrega a superfície por `VK_KHR_display`.
+
+- Base do driver: `SDL_ps5video.c` do PS5_WindWakerHD (Zlib). É um driver SDL completo, melhor que o enxerto no driver dummy que o Switch usa.
+- O patch que faz o SDL_GPU aceitar driver sem versão de conformidade precisa valer também para o PS5 (`AuroraSDL3Patches.cmake:210-222`).
+- O Aurora fixa o SDL 3.4.4 e o patch do WindWakerHD foi feito para o 3.4.10. Pode ser preciso ajustar os trechos.
+- Consultar a quantidade de modos do display antes de ler a lista (`gpu-gate.md`).
+
+Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
+
+### 2.2 Memória do guest: janela lean sobre memória direta (decidida)
+
+`MKW_LEAN_MEMORY=ON`, `MKW_FLAT_MEMORY=OFF`, `MKW_LEAN_DIRTY_MARKS=ON`, `MKW_JIT=OFF`.
+
+- **Escritas são detectadas por software.** Nem os mods nem o rollback precisam de `mprotect` com tratamento de falha (`inventario.md`, seção 3).
+- **Não usar o caminho POSIX.** `shm_open` cobra cada vista da memória flexível, e só há cerca de 403 MiB livres. A soma de pior caso não cabe.
+- As cinco funções de `lean_window.cpp` (`Reserve`, `Commit`, `MapSharedViews`, `Protect`, `MapShared`) ganham um ramo PS5 sobre `ps5_vrange_*` e `ps5_shm_*` da `libps5platform`.
+- Memória direta liberada volta com o conteúdo antigo. Zerar sempre ao obter.
+- Os espelhos da MEM1 precisam ser vistas da mesma memória, como no PC. Não copiar o comportamento do Switch, que não os compartilha.
+
+### 2.3 Orçamento de memória (decidida)
+
+| Origem | Disponível | Quem usa |
+|---|---|---|
+| Direta | 12 GiB | janela do guest, heap (`malloc`), RADV, pilhas de threads e de fibras |
+| Flexível | 448 MiB, cerca de 403 livres | imagem do ELF e o que o sistema exigir |
+
+O ELF vai conter todo o código traduzido. O tamanho dele e de onde sai essa memória não foram medidos; é a primeira medida da Fase 2.
+
+### 2.4 Fibras (aberta)
+
+Usar o libco x86-64 que o runtime já traz, incluindo `__PROSPERO__` nas guardas de `host_context.cpp:28,300`.
+
+- Risco: com o Clang, o libco pede `mprotect(RX)` uma vez, sobre uma página da própria imagem. Não se sabe se o console aceita.
+- Teste: um programa mínimo com duas fibras, antes de ligar o runtime.
+- Plano B: o mesmo código de troca num arquivo `.S` próprio, que fica em `.text` e dispensa o `mprotect`. Não copiar o assembly do mkwii-ps5, que é GPL-3.0-only.
+- Cada fibra pede 8 MiB por `mmap` (`fiber_manager.cpp:276`). No PS5 essa pilha sai da memória direta.
+
+### 2.5 Título instalado, com tudo em `/app0` (provada)
+
+- O jogo roda como título na home, montado pelo ShadowMountPlus. Não como payload pelo elfldr.
+- `/app0` é a pasta do título e aceita escrita. Imagem do disco, saves, SD virtual, cache e logs ficam nela.
+- Isso evita pedir privilégio para ver `/data`, que exigiria mais um payload residente.
+
+```
+/app0/eboot.bin
+/app0/sce_module/libc.prx      gerado de fonte aberta
+/app0/sce_sys/                 param.json e ícone próprios
+/app0/disc/                    imagem RSBE01 da própria pessoa
+/app0/userdata/                Config.toml, NAND, saves, SD virtual, caches, logs
+/app0/env.txt                  opcional, linhas NOME=valor para diagnóstico
+```
+
+Title ID: `PPSA99412`. Não aparece em nenhum dos projetos de referência; o QA confere no console antes do primeiro registro.
+
+### 2.6 Ponto flutuante e determinismo (decidida)
+
+O netplay exige que PS5 e PC calculem igual.
+
+- Mesmas flags de ponto flutuante do PC e `MKW_HOST_ISA=v3`. Não usar `-march=znver2`.
+- MXCSR em 0x1f80 em toda thread. O CRT do PS5_Vulkan já faz isso; o boot confere e aborta se vier diferente.
+- `localeconv` do console devolve ponto decimal vazio. Usar o substituto da `libps5platform`.
+- Critério: o mesmo replay, no PC e no PS5, dá os mesmos checksums por frame.
+
+### 2.7 Threads (decidida)
+
+- Contar 13 CPUs, não 16. `hardware_concurrency()` mente (`inventario.md`, risco 9).
+- `pthread_create` passa pela `libps5platform`: pilha de 2 MiB em memória direta, em vez de 64 KiB.
+- TLS é emulada, cerca de 3,4 ns por acesso. Medir nos caminhos quentes antes de mudar algo.
+
+### 2.8 Mods sem JIT (decidida)
+
+Interpretador mais code variants (`-DCODE_VARIANTS`), como manda o plano. O alvo Switch força `HZS_VANILLA=1` (`horizon.c:990-994`) e não serve de precedente para mods: no PS5, mods são território novo.
+
+### 2.9 Rede (decidida, Fase 6)
+
+Sockets BSD, com `ps5_getaddrinfo` da camada. A troca de `popen("curl")` no matchmaker fica para a Fase 6. A rede do Switch não é caminho testado.
+
+### 2.10 O que fica desligado
+
+Updater, Discord, launcher externo, D3D12, Wii Remote por Bluetooth, huge pages, `music_attenuation`, JIT.
+
+## 3. Onde fica cada coisa
+
+```
+ps5/
+  cmake/       toolchain e receita de link (chama a radv-link.sh do PS5_Vulkan)
+  src/         cola: startup, caminhos, janela lean, log, ciclo de vida
+  sdl/         drivers SDL de vídeo, áudio e joystick
+  patches/     patches em dependências de terceiros
+  sce_sys/     param.json e ícones próprios
+  tools/       setup, build, verificação do ELF, envio
+```
+
+No runtime e no Aurora:
+
+- `MKW_PLATFORM_PS5`: comportamento só do PS5.
+- `MKW_PLATFORM_CONSOLE`: Switch ou PS5. Usar só onde os dois fazem o mesmo; a lista está em `horizon.md`, seção 5.
+- `__linux__` não existe no alvo PS5. Ele define `__FreeBSD__`, `__unix__` e `__PROSPERO__`.
+
+O toolchain usa o `prospero.cmake` do fork do SDK, em vez de copiar o `Horizon.cmake`.
+
+## 4. Licenças
+
+O título é GPLv3. Antes de copiar um arquivo, consulte `precedentes.md`, seção 5, e mantenha o cabeçalho original. Não copiar nada do mkwii-ps5 sem decisão do arquiteto, porque é GPL-3.0-only. Não usar módulo da Sony extraído do console.
+
+O binário contém código do jogo e nunca é distribuído.
+
+## 5. Questões abertas, em ordem de risco
+
+| # | Pergunta | Quem responde | Fase |
+|---|---|---|---|
+| 1 | O build traduzido cabe e carrega como título? | Primeiro ELF | 2 |
+| 2 | O libco funciona sem mudança? | Teste de fibras | 2 |
+| 3 | A janela lean com espelhos monta em memória direta? | Teste de memória | 2 |
+| 4 | O SDL_GPU aceita este RADV e cria a swapchain? | Teste de SDL_GPU | 3 |
+| 5 | O Zen 2 sustenta 60 fps com 4 personagens? | Medida | 4 |
+| 6 | E com mods, sem JIT? | Medida | 5 |
+| 7 | E reexecutando frames no rollback? | Medida | 6 |
+| 8 | Como tratar suspender, retomar e botão PS? | Teste | 7 |
+
+As perguntas 2, 3 e 4 não dependem do jogo. Dá para respondê-las antes de haver um dump.
