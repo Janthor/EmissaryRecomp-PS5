@@ -255,6 +255,77 @@ extern VideoBootStrap PS5_bootstrap;
     &PS2_bootstrap,
 #endif
 ]==])
+  # PlayStation 5: audio and joystick drivers of its own, beside the video one in ps5/sdl. Added above the video
+  # patch's text, which must stay whole for that patch to know it is applied.
+  _aurora_sdl3_replace("${sdl_source_dir}/CMakeLists.txt" "PS5 audio and joystick drivers"
+[==[if(PS5 AND SDL_VIDEO)
+]==]
+[==[if(PS5 AND SDL_AUDIO)
+  sdl_compile_definitions(PRIVATE SDL_AUDIO_DRIVER_PS5)
+  sdl_sources("${PS5_PORT_DIR}/ps5/sdl/SDL_ps5audio.c")
+  set(HAVE_SDL_AUDIO TRUE)
+endif()
+if(PS5 AND SDL_JOYSTICK)
+  sdl_compile_definitions(PRIVATE SDL_JOYSTICK_PS5)
+  sdl_sources("${PS5_PORT_DIR}/ps5/sdl/SDL_ps5joystick.c")
+  set(HAVE_SDL_JOYSTICK TRUE)
+endif()
+if(PS5 AND SDL_VIDEO)
+]==])
+  _aurora_sdl3_replace("${sdl_source_dir}/src/audio/SDL_sysaudio.h" "PS5 audio driver (declaration)"
+[==[extern AudioBootStrap PS2AUDIO_bootstrap;
+]==]
+[==[extern AudioBootStrap PS2AUDIO_bootstrap;
+extern AudioBootStrap PS5AUDIO_bootstrap;
+]==])
+  _aurora_sdl3_replace("${sdl_source_dir}/src/audio/SDL_audio.c" "PS5 audio driver (registration)"
+[==[#ifdef SDL_AUDIO_DRIVER_PS2
+    &PS2AUDIO_bootstrap,
+#endif
+]==]
+[==[#ifdef SDL_AUDIO_DRIVER_PS5
+    &PS5AUDIO_bootstrap,
+#endif
+#ifdef SDL_AUDIO_DRIVER_PS2
+    &PS2AUDIO_bootstrap,
+#endif
+]==])
+  # The runtime names "dummy" on the PS5 (main.cpp, from before the console had a driver; a change there means
+  # translating the game again, and an environment variable may not reach SDL: it reads environ through dlsym).
+  # shortcut: "dummy" alone can no longer be asked for on the PS5; drop this when main.cpp stops naming it.
+  _aurora_sdl3_replace("${sdl_source_dir}/src/audio/SDL_audio.c" "PS5 audio driver (before the dummy)"
+[==[    bool initialized = false;
+    bool tried_to_init = false;
+
+]==]
+[==[    bool initialized = false;
+    bool tried_to_init = false;
+
+#ifdef SDL_AUDIO_DRIVER_PS5
+    if (driver_name && SDL_strcmp(driver_name, "dummy") == 0) {
+        driver_name = "ps5,dummy";  // the dummy when the console gives no sound
+    }
+#endif
+
+]==])
+  _aurora_sdl3_replace("${sdl_source_dir}/src/joystick/SDL_sysjoystick.h" "PS5 joystick driver (declaration)"
+[==[extern SDL_JoystickDriver SDL_PS2_JoystickDriver;
+]==]
+[==[extern SDL_JoystickDriver SDL_PS2_JoystickDriver;
+extern SDL_JoystickDriver SDL_PS5_JoystickDriver;
+]==])
+  _aurora_sdl3_replace("${sdl_source_dir}/src/joystick/SDL_joystick.c" "PS5 joystick driver (registration)"
+[==[#ifdef SDL_JOYSTICK_PS2
+    &SDL_PS2_JoystickDriver,
+#endif
+]==]
+[==[#ifdef SDL_JOYSTICK_PS5
+    &SDL_PS5_JoystickDriver,
+#endif
+#ifdef SDL_JOYSTICK_PS2
+    &SDL_PS2_JoystickDriver,
+#endif
+]==])
   # The PS5's one driver, RADV, reports no conformance version either. Added above the Horizon patch's text, which
   # must stay whole for that patch to know it is applied.
   _aurora_sdl3_replace("${sdl_source_dir}/src/gpu/vulkan/SDL_gpu_vulkan.c" "PS5: accept RADV"
