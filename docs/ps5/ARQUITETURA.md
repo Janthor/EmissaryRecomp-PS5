@@ -90,7 +90,7 @@ Title ID: `PPSA99412`. Não aparece em nenhum dos projetos de referência; o QA 
 O netplay exige que PS5 e PC calculem igual.
 
 - Mesmas flags de ponto flutuante do PC e `MKW_HOST_ISA=v3`. Não usar `-march=znver2`.
-- MXCSR em 0x1f80 em toda thread. O CRT do PS5_Vulkan já faz isso; o boot confere e aborta se vier diferente.
+- MXCSR em 0x1f80 em toda thread. O CRT do PS5_Vulkan já faz isso; o boot confere e aborta se vier diferente. A comparação ignora os 6 bits baixos, que só registram exceções já ocorridas e não mudam o cálculo.
 - `localeconv` do console devolve ponto decimal vazio. Usar o substituto da `libps5platform`.
 - Critério: o mesmo replay, no PC e no PS5, dá os mesmos checksums por frame.
 
