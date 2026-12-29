@@ -58,4 +58,5 @@ MKW_GATE_JOBS=$jobs ninja -C "$out/native" -j "$jobs" WiiCompiled
 app=$out/native/WiiCompiled.title/PPSA99412
 cp -r "$out/native/wii_bootstrap" "$app/"
 cp "$out/native/dsp_coef.bin" "$out/native/cacert.pem" "$app/"
+cp "$root/tools/cheats-RSBE01.ini" "$app/default-cheats.ini"   # the starter cheat list (gecko.cpp copies it into UserData)
 printf '==> %s\n' "$app"

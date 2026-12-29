@@ -36,6 +36,9 @@ extern "C" uint8_t* aurora_load_png_rgba(const char* path, uint32_t* width, uint
 #include "generated/RuntimeConfig.h"
 #include "wii_remote_input.h"
 #include "brawl_online_core.h"
+#if defined(MKW_PLATFORM_PS5)
+#include "ps5_pad_settings.h"
+#endif
 
 #include <imgui.h>
 #include <SDL3/SDL_dialog.h>
@@ -172,6 +175,18 @@ constexpr const auto& kControllerButtons = ControllerNames::kGameCubeButtons;
 // Classic Controller Pro layout, indexed like kControllerButtons: the SNES-style
 // diamond (A right, B bottom, X top, Y left) with digital bumpers driving the GC
 // triggers and Z on Back/Select (the same home the NSO GC default gives it).
+#if defined(MKW_PLATFORM_PS5)
+// The console's two layouts differ only in the face buttons: L and R stay on the analog triggers (the press point and
+// the GameCube click) and Z on R1, as aurora's DualSense default has them.
+constexpr std::array<const char*, PAD_BUTTON_COUNT> kClassicProPreset = {
+    "east", "south", "north", "west", "start", "right_shoulder", "unmapped", "unmapped",
+    "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+};
+constexpr std::array<const char*, PAD_BUTTON_COUNT> kPlayStationPreset = {
+    "south", "east", "west", "north", "start", "right_shoulder", "unmapped", "unmapped",
+    "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+};
+#else
 constexpr std::array<const char*, PAD_BUTTON_COUNT> kClassicProPreset = {
     "east",           // A
     "south",          // B
@@ -190,6 +205,7 @@ constexpr std::array<const char*, PAD_BUTTON_COUNT> kPlayStationPreset = {
     "left_shoulder", "right_shoulder",
     "dpad_up", "dpad_down", "dpad_left", "dpad_right",
 };
+#endif
 
 struct ResolutionItem {
     const char* label;
@@ -683,6 +699,14 @@ void CompleteRebind(uint32_t value) {
             g_rebind.active = false;
             return;
         }
+#if defined(MKW_PLATFORM_PS5)
+        // L2 asked for L (R2 for R) is the analog trigger itself, not a button at half its travel: unbound, aurora
+        // counts it at the menu's press point.
+        const uint32_t own = capture.target == PAD_TRIGGER_L   ? PADEncodeAxisButton(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, false)
+                             : capture.target == PAD_TRIGGER_R ? PADEncodeAxisButton(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, false)
+                                                               : 0;
+        if (own != 0 && PADAxisButtonIdentity(value) == PADAxisButtonIdentity(own)) value = PAD_NATIVE_BUTTON_INVALID;
+#endif
         if (capture.secondary) PADSetAltButtonMapping(capture.port, {value, capture.target});
         else PADSetButtonMapping(capture.port, {value, capture.target});
         uint32_t count = 0, altCount = 0;
@@ -2007,6 +2031,8 @@ void DrawStartupScreen() {
                 // Brawl Online's build: online play is the launcher's; no save states, fast-forward or the
                 // recomp's own netplay (a save state or fast-forward in a match would leave the other player).
                 const auto hint = GameLayout::Utf16("F10, Home or hold START = options");
+#elif defined(MKW_PLATFORM_PS5)
+                const auto hint = GameLayout::Utf16("Touchpad + OPTIONS, or hold OPTIONS outside a fight = options menu");
 #else
                 const auto hint = GameLayout::Utf16("F10 or Home = options   F5 / F7 = save / load state   F8 = fast-forward   F9 = online");
 #endif
@@ -2125,7 +2151,11 @@ void UpdateBootShaderState() {
 std::string StartButtonName() {
     int count = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&count);
+#if defined(MKW_PLATFORM_PS5)
+    std::string name = "Cross";  // no keyboard, also before a controller is up
+#else
     std::string name = "Enter";
+#endif
     if (ids != nullptr && count > 0) {
         SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[0]);
         switch (pad != nullptr ? SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_SOUTH) : SDL_GAMEPAD_BUTTON_LABEL_A) {
@@ -2454,6 +2484,14 @@ void InitializeRuntimeSettings() noexcept {
     if (FirstTimeSettingsOpen()) RT_LOGF(RT_TAG_CONFIG, "first-time settings: shown on the title card\n");
     PADBlockInput(false);
     InputBindings::SetInputBlocked(false);
+#if defined(MKW_PLATFORM_PS5)
+    // The menu has no keyboard rows here: a keyboard pad left on in a userdata folder from a PC would take its port
+    // from the DualSense with no way back.
+    for (uint32_t port = 0; port < PAD_MAX_CONTROLLERS; ++port) {
+        uint32_t count = 0;
+        if (PADGetKeyButtonBindings(port, &count) != nullptr) PADSetKeyboardActive(port, FALSE);
+    }
+#endif
 }
 
 void HandleEvents(const AuroraEvent* events) noexcept {
@@ -2633,6 +2671,9 @@ void Draw() noexcept {
     // thread as PADRead, so no concurrent access to the scanner's state.
     WiiRemoteInput::Poll();
     ApplyConfiguredMappings();
+#if defined(MKW_PLATFORM_PS5)
+    Ps5ApplyPadSettings();
+#endif
     // Background Audio off: silent while the window is not in focus.
     AudioBackend::Instance().SetWindowFocus(aurora_window_focused());
     PersistDisplayModeIfChanged();
