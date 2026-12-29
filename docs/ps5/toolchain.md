@@ -216,7 +216,8 @@ O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identida
 
 - As linhas do título começam com `[emissary] `. A última é `main returned <status>`.
 - `printf` do console não passa pelo `stdout` do SDK: trocar o `stdout` não o leva ao klog. O `link-title.sh` desvia as funções de escrita para o `ps5/src/console.c`, que escreve no klog na hora. O `write` nos descritores 1 e 2 também vai para lá. Ficam de fora `fputws` e `fwprintf`.
-- Cada byte no klog custa cerca de 43 µs a quem escreve (`precedentes.md`, seção 2.11). O build de 2026-12-29 (`9876298`) paga isso na thread do jogo: o relatório de fps segura um quadro por cerca de 180 ms a cada 2 s.
+- **O klog não tem tudo.** Depois do boot, uma thread grava o log a cada 500 ms: o lote inteiro no arquivo e só os primeiros 4 KiB no klog, porque cada byte ali custa cerca de 43 µs (`precedentes.md`, seção 2.11). Para analisar uma rodada, use o `emissary.log`. A linha `log: N lines lost` diz que o buffer encheu.
+- `exit status <n>` é a saída pedida pelo jogo; `App Crash` e `exited on signal` são falhas. Uma queda sem passar pelo tratador perde até meio segundo de log.
 - As mesmas linhas ficam em `/app0/userdata/logs/emissary.log`; as da execução anterior, em `emissary.previous.log`.
 - São normais no fechamento: `Kill for LoadExec`, `Exit spawn failed : 0x80aa001a ELF path=exit` e `CRASH KILL_END`. Sozinhos, não indicam crash.
 
