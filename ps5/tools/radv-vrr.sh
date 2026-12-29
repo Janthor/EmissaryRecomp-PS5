@@ -37,7 +37,9 @@ work=$(mktemp -d "$out.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/$(dirname $source)"
 cp "$vulkan/.deps/work/radv-src/$source" "$work/$source"
-patch -s -p1 -d "$work" < "$root/ps5/patches/radv-videoout-vrr.patch"
+patch -s -N -F0 -p1 -d "$work" < "$root/ps5/patches/radv-videoout-vrr.patch" ||
+    { echo "radv-vrr.sh: ps5/patches/radv-videoout-vrr.patch does not apply to RADV's $source at $revision: redo it" >&2
+      exit 1; }
 
 # meson's own command for the file, with our source and object in place of the build's
 python3 -I - "$build" "$work/$source" "$work/wsi_common_videoout.c.o" <<'PY'
