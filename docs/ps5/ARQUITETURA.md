@@ -57,7 +57,7 @@ Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 
 O `param.json` pode pedir até 1 GiB de flexível (`kernel.flexibleMemorySize: 1073741824`); a diferença sai da direta. O PS5_WindWakerHD e o título do portão gráfico pedem assim. Fonte: comentário do `new-title.py` do PS5_VulkanTemplate; o efeito não foi medido por nós. O título do portão abriu com 1 GiB no 14.42, mas as notas da `1.0.0-rc.3` do ProsperoSunshine dizem que o 13.42 recusa esse valor com `CE-105773-3` e aceita 512 MiB. Se o port for distribuído para outros firmwares, conferir.
 
-O ELF vai conter todo o código traduzido. O tamanho dele e de onde sai essa memória não foram medidos; é a primeira medida da Fase 2.
+O ELF contém todo o código traduzido. No PC, a imagem vanilla na memória tem perto de 197 MB (`toolchain.md`, seção 4), menos que os 403 MiB livres da flexível. Com code variants será maior. O tamanho do ELF do PS5 e de onde sai essa memória no console não foram medidos (tarefa 2.8).
 
 ### 2.4 Fibras (provada)
 

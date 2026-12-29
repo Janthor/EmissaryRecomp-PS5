@@ -20,8 +20,8 @@ Saída: uma partida completa no PC, vanilla e P+ com code variants.
 | | ID | Tarefa | Papel | Dep. | Pronto quando |
 |---|---|---|---|---|---|
 | [x] | 1.1 | Fornecer dump RSBE01 rev 1 ou 2 | responsável | | A imagem está no PC, fora do git |
-| [~] | 1.2 | Build vanilla no PC, medindo tempo, RAM e tamanho do ELF | qa | 1.1 | `toolchain.md` seção 4 tem os números |
-| [ ] | 1.3 | Partida completa no PC | responsável + qa | 1.2 | Partida termina e o log não tem erro novo |
+| [x] | 1.2 | Build vanilla no PC, medindo tempo, RAM e tamanho do ELF | qa | 1.1 | `toolchain.md` seção 4 tem os números. 2026-12-28 |
+| [~] | 1.3 | Partida completa no PC | responsável + qa | 1.2 | Partida termina e o log não tem erro novo |
 | [ ] | 1.4 | Gravar um replay vanilla com checksum por frame | qa | 1.3 | Duas execuções no PC dão os mesmos checksums |
 | [ ] | 1.5 | Spec de code variants do P+ 3.2.1 e build com ela | dev-plataforma | 1.2 | Instruções interpretadas por frame caem como em `docs/performance.md` |
 
@@ -101,3 +101,4 @@ Saída: instalação limpa em outra máquina.
 ## Para enviar ao upstream
 
 - Os 6 testes desatualizados de `toolchain.md`, seção 3.
+- O link sem o core do Brawl Online (`7573213`, `toolchain.md`, seção 4).

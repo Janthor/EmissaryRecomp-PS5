@@ -10,8 +10,8 @@ Medido em 2026-12-28 na máquina de desenvolvimento: CachyOS, 12 threads, 15 GB 
 |---|---|
 | Tradutor (C#) no PC | Compila, 0 avisos e 0 erros |
 | Runtime + Aurora + testes no PC, sem o jogo | Compila, com 4 executáveis de teste quebrados no upstream (seção 3) |
-| Traduzir o Brawl e ligar o jogo no PC | **Não testado: não há dump RSBE01 nesta máquina** |
-| Tempo e RAM do build completo do jogo | **Não medido**, pelo mesmo motivo. É a parte mais pesada |
+| Traduzir o Brawl e ligar o jogo no PC | Traduz, compila e liga (seção 4). O jogo ainda não foi aberto |
+| Tempo e RAM do build completo do jogo | Medido (seção 4) |
 | SDK do PS5 + RADV + título | Compila e roda no FW 14.42 (`gpu-gate.md`) |
 | Runtime do EmissaryRecomp para PS5 | Não tentado; o CMake recusa a plataforma (`inventario.md`, risco 2) |
 
@@ -55,7 +55,7 @@ Com o upstream intocado: **61 de 67 passam**. As 6 falhas são do upstream, não
 
 `mkw_jit_forms_tests` leva cerca de 50 s sozinho e passa de 60 s com outros testes em paralelo. Por isso o `--timeout 120`. No PS5 o JIT fica desligado.
 
-## 4. Build do jogo no PC (ainda não executado)
+## 4. Build do jogo no PC
 
 Precisa de um dump próprio do Brawl USA (RSBE01, revisão 1 ou 2). O runtime lê `.iso`, `.ciso`, `.wbfs`, `.rvz`, `.wia` e `.gcz` direto, então não é preciso extrair nem instalar o Dolphin.
 
@@ -64,6 +64,19 @@ cmake -DDISC=/caminho/do/brawl.rvz -DJOBS=4 -P build.cmake
 ```
 
 Não é preciso instalar o .NET no sistema. `ccache` não está instalado; ajuda nas recompilações.
+
+Medido em 2026-12-28, vanilla, revisão 2, 4 jobs, com a memória do build limitada a 7 GB:
+
+| Passo | Tempo | Pico de RAM | Observação |
+|---|---:|---:|---|
+| Do disco ao fim da tradução | 67 s | | |
+| Até o link, na primeira vez | 320 s | 5152 MiB | 968 de 970 passos; o link falhava (abaixo) |
+| Retraduzir, compilar 2 objetos e ligar | 116 s | 4939 MiB | Usou o limite de 1 GiB de swap, sem faltar memória |
+
+O executável `build/native/WiiCompiled` tem 228 MB, com os símbolos. O que vai para a memória: `.text` 139,1 MB, `.rodata` 30,1 MB, `.eh_frame` 8,8 MB, `.data` 3,6 MB e `.bss` 15,0 MB, perto de 197 MB.
+
+- Qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo.
+- O upstream não ligava sem o core do Brawl Online, que é o padrão (`--brawl-online=off`): 42 símbolos indefinidos, com GNU ld e com lld. Corrigido em `brawl_online_core.cpp`, com respostas vazias quando `MKW_BRAWL_ONLINE_CORE` não existe. O build com o core só passou por checagem de sintaxe.
 
 ## 5. Build para PS5
 
