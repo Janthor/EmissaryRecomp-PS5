@@ -45,7 +45,7 @@ Falta na 2.1: repetir do zero com a versão final. A pasta vazia passou (1 min 5
 | [x] | 2.6 | Cola `ps5/src`: startup, caminhos em `/app0`, log no klog e em arquivo, `env.txt` | dev-plataforma | 2.5 | Título sobe e escreve o log. 2026-12-29: 2 rodadas |
 | [~] | 2.7 | Testes do runtime que não usam o jogo, rodando no console | qa | 2.3, 2.4, 2.6 | Mesma linha de base do PC |
 | [x] | 2.8 | Ligar o jogo; medir ELF e memória livre no `main` | dev-plataforma, qa | 1.2, 2.6, 3.1 | O loop principal aparece no klog. 2026-12-29: chega ao menu principal; 208 MiB de flexível livres |
-| [x] | 2.9 | Log por thread própria e NAND sem descarga a cada gravação | dev-plataforma, qa | 2.8 | O save é criado do zero no console e o menu fica a 60 fps. 2026-12-29: save em cerca de 4 s, menu a 60,0 fps, luta 1 contra 1 a 59,9 fps, saída limpa. **Falta o ctest do PC** e a sonda nova (`ps5/src/proof.cpp`) |
+| [x] | 2.9 | Log por thread própria e NAND sem descarga a cada gravação | dev-plataforma, qa | 2.8 | O save é criado do zero no console e o menu fica a 60 fps. 2026-12-29: save em cerca de 4 s, menu a 60,0 fps, luta 1 contra 1 a 59,9 fps, saída limpa. ctest do PC na `668f44a`: 61 de 67, as 6 falhas de sempre. Falta a sonda nova (`ps5/src/proof.cpp`) |
 
 ## Fase 3: imagem
 
@@ -78,7 +78,7 @@ Saída: partida de 4 personagens a 60 fps em 1080p.
 | [~] | 4.10 | Saída acima de 1080p, 120 Hz e VRR, pedido da pessoa responsável (`planos/4.10-120hz-vrr.md`). 2026-12-29: Brawl a 120 quadros por segundo com VRR, movimento e atraso aprovados pela pessoa responsável. Faltam 1440p, 4K e 60 Hz no jogo | dev-graficos | 4.4, 4.9 |
 | [x] | 4.11 | Menu de opções do PS5: tirar o que é do PC, incluir gatilhos e tela, pedido da pessoa responsável (`planos/4.11-menu.md`). Menu e save state aprovados no console em 2026-12-29, e as opções de tela aparecem na aba Graphics | dev-plataforma | 4.7, 4.8, 4.10 |
 
-Ordem: 4.4, com o resto da 4.10 na mesma rodada; o ctest do PC, devido desde a 2.9, em paralelo. Depois 4.3, 3.3, 3.4 e 4.6.
+Ordem: 4.4, com o resto da 4.10 na mesma rodada. Depois 4.3, 3.3, 3.4 e 4.6. O jogo inteiro não foi recompilado no PC desde a 2.8; fazer isso antes da 1.5.
 
 Defeito visto e não investigado: com `Frame interpolation` em PREDICT, falha de imagem na tela de resultados quando o Diddy Kong vence (pessoa responsável, 2026-12-29). Ela supõe que aconteça também no PC. Conferir lá antes de tratar como do port.
 
