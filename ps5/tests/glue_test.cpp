@@ -14,6 +14,7 @@
 namespace fs = std::filesystem;
 
 extern "C" char* ps5dl_getcwd(char* buffer, size_t size);  // src/shims.c
+extern "C" const char* ps5_title_path(const char* path, char* buffer, size_t size);
 
 namespace {
 
@@ -99,6 +100,15 @@ int main() {
         Check(allocated && std::strcmp(allocated, "/app0") == 0, "cwd: no buffer");
         std::free(allocated);
     }
+
+    char full[16];
+    Check(std::strcmp(ps5_title_path("a/b", full, sizeof full), "/app0/a/b") == 0, "path: relative");
+    const char* const absolute = "/an/absolute/path/longer/than/the/buffer";
+    Check(ps5_title_path(absolute, full, sizeof full) == absolute, "path: absolute");
+    Check(!*ps5_title_path("", full, sizeof full) && !ps5_title_path(nullptr, full, sizeof full), "path: none");
+    Check(ps5_title_path("123456789", full, sizeof full) == full, "path: just fits");
+    errno = 0;
+    Check(!ps5_title_path("1234567890", full, sizeof full) && errno == ENAMETOOLONG, "path: too long");
 
     // What a PC answers "no such file" to, and nothing else
     Check(Ps5::ProbeFiles(root / "proof") == "remove missing;is_regular_file /dsp_coef.bin;", "file operations");
