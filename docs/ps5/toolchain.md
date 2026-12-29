@@ -125,6 +125,7 @@ ps5/tools/build.sh            # sai em build/ps5; JOBS=n para limitar (padrão 5
 
 Cada teste vira um título em `build/ps5/<teste>.title/PPSA99413`, já aprovado pelo `check-elf.sh`. A pasta completa ocupa 6,8 GB.
 
+- O triângulo por SDL_GPU é à parte: `ps5/tests/gpu_triangle.sh` monta o título em `build/gpu_triangle`; com `--host`, roda no PC.
 - Todos usam o mesmo ID, então vai um por vez ao console.
 - Os links são feitos um por vez, porque o `radv-link.sh` grava um temporário de nome fixo em `ref/PS5_Vulkan/build`. Não ligue títulos em duas worktrees ao mesmo tempo.
 - O Clang para PS5 escreve os construtores em `.ctors`, na ordem inversa da que o CRT percorre. O `ps5/tools/cc-init-array.sh` corrige isso em toda compilação.

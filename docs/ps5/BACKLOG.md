@@ -52,8 +52,8 @@ Saída: menu principal na tela.
 
 | | ID | Tarefa | Papel | Dep. | Pronto quando |
 |---|---|---|---|---|---|
-| [~] | 3.1 | Driver SDL de vídeo e patch de conformidade | dev-graficos | 2.5 | `SDL_CreateGPUDevice` devolve um dispositivo no console |
-| [ ] | 3.2 | Triângulo por SDL_GPU | dev-graficos, qa | 3.1 | Captura correta e 59,9 fps |
+| [x] | 3.1 | Driver SDL de vídeo e patch de conformidade | dev-graficos | 2.5 | `SDL_CreateGPUDevice` devolve um dispositivo no console. 2026-12-28 |
+| [x] | 3.2 | Triângulo por SDL_GPU | dev-graficos, qa | 3.1 | Captura correta e 59,9 fps. 2026-12-28: 59,94 fps, 3 rodadas |
 | [ ] | 3.3 | Aurora com GLSL, SPIR-V e ACO no console; caches em `/app0/userdata` | dev-graficos | 3.2 | Segunda execução não recompila |
 | [ ] | 3.4 | Menu principal | dev-graficos, qa | 2.8, 3.3 | Captura igual à do PC |
 

@@ -27,14 +27,14 @@ O PS5 é x86-64, então o C++ traduzido é o mesmo do PC. O port troca só o que
 
 ## 2. Decisões
 
-### 2.1 Gráficos: RADV estático sob o SDL_GPU (provada até o RADV; aberta no SDL_GPU)
+### 2.1 Gráficos: RADV estático sob o SDL_GPU (provada com um triângulo; falta o Aurora)
 
-O Aurora continua igual. Um driver de vídeo do SDL entrega a superfície por `VK_KHR_display`.
+O Aurora continua igual. O driver de vídeo `ps5/sdl/SDL_ps5video.c` entrega a superfície por `VK_KHR_display`. Em 2026-12-28, um triângulo só com a API do SDL_GPU rodou no 14.42 a 59,94 fps (`planos/3.1-video-sdl.md`).
 
-- Base do driver: `SDL_ps5video.c` do PS5_WindWakerHD (Zlib). É um driver SDL completo, melhor que o enxerto no driver dummy que o Switch usa.
-- O patch que faz o SDL_GPU aceitar driver sem versão de conformidade precisa valer também para o PS5 (`AuroraSDL3Patches.cmake:210-222`).
-- O Aurora fixa o SDL 3.4.4 e o patch do WindWakerHD foi feito para o 3.4.10. Pode ser preciso ajustar os trechos.
-- Consultar a quantidade de modos do display antes de ler a lista (`gpu-gate.md`).
+- O driver veio do PS5_WindWakerHD (Zlib). É um driver SDL completo, melhor que o enxerto no driver dummy que o Switch usa. O nome dele é `ps5`.
+- O driver cria a própria superfície. O RADV informa resolução nativa de 3840×2160 em qualquer TV (`wsi_common_videoout.c`), e `SDL_Vulkan_Display_CreateSurface` renderizaria em 4K. A swapchain tem o tamanho do modo.
+- FIFO é o único modo de apresentação.
+- Os patches no SDL 3.4.4 do Aurora, com o que aceita driver sem versão de conformidade, estão em `AuroraSDL3Patches.cmake` e só valem para o PS5.
 
 Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 
@@ -144,10 +144,8 @@ O binário contém código do jogo e nunca é distribuído.
 | 1 | O build traduzido cabe e carrega como título? | Primeiro ELF | 2 |
 | 2 | O libco funciona sem mudança? | Respondida: sim (2.4) | 2 |
 | 3 | A janela lean com espelhos monta em memória direta? | Respondida: sim (2.2) | 2 |
-| 4 | O SDL_GPU aceita este RADV e cria a swapchain? | Teste de SDL_GPU | 3 |
+| 4 | O SDL_GPU aceita este RADV e cria a swapchain? | Respondida: sim (2.1) | 3 |
 | 5 | O Zen 2 sustenta 60 fps com 4 personagens? | Medida | 4 |
 | 6 | E com mods, sem JIT? | Medida | 5 |
 | 7 | E reexecutando frames no rollback? | Medida | 6 |
 | 8 | Como tratar suspender, retomar e botão PS? | Teste | 7 |
-
-A pergunta 4 não depende do jogo.
