@@ -45,7 +45,7 @@ Falta na 2.1: repetir do zero com a versão final. A pasta vazia passou (1 min 5
 | [x] | 2.6 | Cola `ps5/src`: startup, caminhos em `/app0`, log no klog e em arquivo, `env.txt` | dev-plataforma | 2.5 | Título sobe e escreve o log. 2026-12-29: 2 rodadas |
 | [~] | 2.7 | Testes do runtime que não usam o jogo, rodando no console | qa | 2.3, 2.4, 2.6 | Mesma linha de base do PC |
 | [x] | 2.8 | Ligar o jogo; medir ELF e memória livre no `main` | dev-plataforma, qa | 1.2, 2.6, 3.1 | O loop principal aparece no klog. 2026-12-29: chega ao menu principal; 208 MiB de flexível livres |
-| [~] | 2.9 | Log por thread própria e NAND sem descarga a cada gravação | dev-plataforma, qa | 2.8 | O save é criado do zero no console e o menu fica a 60 fps |
+| [x] | 2.9 | Log por thread própria e NAND sem descarga a cada gravação | dev-plataforma, qa | 2.8 | O save é criado do zero no console e o menu fica a 60 fps. 2026-12-29: save em cerca de 4 s, menu a 60,0 fps, luta 1 contra 1 a 59,9 fps, saída limpa. **Falta o ctest do PC** e a sonda nova (`ps5/src/proof.cpp`) |
 
 ## Fase 3: imagem
 
