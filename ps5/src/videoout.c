@@ -29,7 +29,15 @@ static struct {
    uint64_t ready_ns;                       /* 0: nothing to time */
 } flips[SLOTS];                             /* submitted, by argument % SLOTS */
 static int64_t last_argument;               /* the latest submitted */
-static unsigned queued_in_a_row;
+/* The standing queue. A drop that is not followed by CLEAN flips did not help: the next one then has to wait
+ * twice as long, up to DROP_WAIT_MAX. */
+#define DROP_WAIT 6
+#define DROP_WAIT_MAX (DROP_WAIT << 8)      /* 1536 flips, 26 s */
+#define CLEAN 30
+static struct {
+   unsigned wait, queued, clean;
+   int unproven, due;
+} drop = {.wait = DROP_WAIT};
 
 static uint64_t
 monotonic_ns(void)
@@ -46,6 +54,29 @@ shown_argument(uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS])
    if (sceVideoOutGetFlipStatus(video_handle, status) != 0)
       return -1;
    return (int64_t)status[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT];
+}
+
+/* A game frame's flip being submitted, behind one still to show or not. Behind one, it shows a refresh later
+ * than it could, and with the game's clock on the display's so does every flip after it. Under lock. */
+static void
+count_queued(int queued)
+{
+   if (!queued) {
+      drop.queued = 0;
+      if (++drop.clean >= CLEAN) {
+         drop.wait = DROP_WAIT;
+         drop.unproven = 0;
+      }
+      return;
+   }
+   drop.clean = 0;
+   if (++drop.queued < drop.wait)
+      return;
+   drop.queued = 0;
+   drop.due = 1;
+   if (drop.unproven && drop.wait < DROP_WAIT_MAX)
+      drop.wait *= 2;
+   drop.unproven = 1;
 }
 
 /* A vblank woke us at now */
@@ -118,14 +149,22 @@ __wrap_sceVideoOutSubmitFlip(int32_t handle, int32_t buffer_index, uint32_t mode
     * measures it with vblank waits of its own */
    if (video_handle < 0)
       start_vblank_thread(handle);
-   last_argument = argument;
-   flips[argument % SLOTS].argument = argument;
-   flips[argument % SLOTS].ready_ns = 0;
+   uint64_t ready_ns = 0;
    if (ready_count) {
-      flips[argument % SLOTS].ready_ns = ready[ready_first];
+      ready_ns = ready[ready_first];
       ready_first = (ready_first + 1) % SLOTS;
       ready_count--;
    }
+   /* Seen here and not at the present: with the GPU taking over half a refresh, a present finds the flip before
+    * it still to show and yet its own flip, submitted later, does not */
+   if (ready_ns) {
+      uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS] = {0};
+      const int64_t shown = shown_argument(status);
+      count_queued(shown >= 0 && shown < last_argument);
+   }
+   last_argument = argument;
+   flips[argument % SLOTS].argument = argument;
+   flips[argument % SLOTS].ready_ns = ready_ns;
    pthread_mutex_unlock(&lock);
    return __real_sceVideoOutSubmitFlip(handle, buffer_index, mode, argument);
 }
@@ -133,27 +172,15 @@ __wrap_sceVideoOutSubmitFlip(int32_t handle, int32_t buffer_index, uint32_t mode
 int
 ps5_present(uint64_t ready_ns)
 {
-   int drop = 0;
    pthread_mutex_lock(&lock);
    if (ready_count < SLOTS) {
       ready[(ready_first + ready_count) % SLOTS] = ready_ns;
       ready_count++;
    }
-   /* A game frame at its time finds the one before still not on screen: it queues behind it, a refresh later
-    * than it could show, and with the game's clock on the display's so does every frame after it. Six in a
-    * row (the phase can be off for a few while the clock settles): drop one. A flip still waiting for the
-    * GPU is not submitted and so not counted. */
-   if (ready_ns) {
-      uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS] = {0};
-      const int64_t shown = video_handle >= 0 ? shown_argument(status) : -1;
-      queued_in_a_row = shown >= 0 && shown < last_argument ? queued_in_a_row + 1 : 0;
-      if (queued_in_a_row >= 6) {
-         queued_in_a_row = 0;
-         drop = 1;
-      }
-   }
+   const int due = drop.due;
+   drop.due = 0;
    pthread_mutex_unlock(&lock);
-   return drop;
+   return due;
 }
 
 int

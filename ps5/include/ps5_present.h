@@ -22,8 +22,8 @@ extern "C" {
  * too few vblanks, or a period that is neither of the two above (a display following the frames, say). */
 int ps5_vblank_read(uint64_t *period_ns, uint64_t *vblank_ns);
 
-/* Right before each present, at its time: when its frame was ready, 0 for a picture that is not a game
- * frame's own. 1: flips have been queueing up, drop the next frame. */
+/* Right before each present: when its frame was ready, 0 for a picture that is not a game frame's own.
+ * 1: flips have been queueing up behind one another, drop the next frame. */
 int ps5_present(uint64_t ready_ns);
 
 /* The flips since the last call. */

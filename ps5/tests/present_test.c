@@ -21,6 +21,63 @@ uint64_t sceKernelGetTscFrequency(void) { return 0; } /* no rate: the flip is ti
 
 #define CHECK(c) do { if (!(c)) { printf("present_test: line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
 
+/* The presenter and the display at 59.94 Hz: a game frame presented in the middle of each interval between
+ * vblanks, its flip submitted `gpu` later, shown at the first vblank after that and after the flip before it.
+ * The frame after a present that says so is dropped, as aurora's presenter does. */
+#define P PS5_PERIOD_5994_NS
+static struct {
+   int64_t argument;
+   uint64_t at; /* when it shows */
+} queue[8];
+static uint64_t sim_now = UINT64_C(1000000000);
+static int64_t sim_argument = 1000;
+
+static void show(uint64_t now)
+{
+   for (int i = 0; i < 8; i++)
+      if (queue[i].argument && queue[i].at <= now &&
+          queue[i].argument > (int64_t)shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT])
+         shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT] = queue[i].argument;
+}
+
+/* Returns the drops; *behind the flips of the last 60 submitted behind one still to show. `behind_by` flips
+ * are queued ahead at the start; `stuck`: the display never catches up, whatever is dropped. */
+static int run(int frames, uint64_t gpu, int behind_by, int stuck, int *behind)
+{
+   sim_now = (sim_now / P + 100) * P;
+   uint64_t last_at = sim_now;
+   memset(queue, 0, sizeof queue);
+   shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT] = sim_argument;
+   for (int i = 0; i < behind_by; i++) {
+      __wrap_sceVideoOutSubmitFlip(1, 0, PS5_VIDEO_OUT_FLIP_VSYNC, ++sim_argument);
+      last_at += P;
+      queue[sim_argument % 8].argument = sim_argument;
+      queue[sim_argument % 8].at = last_at;
+   }
+   int drops = 0, skip = 0;
+   *behind = 0;
+   for (int i = 0; i < frames; i++, sim_now += P) {
+      if (skip) {
+         skip = 0;
+         drops++;
+         continue;
+      }
+      show(sim_now + P / 2);
+      skip = ps5_present(sim_now);
+      show(sim_now + P / 2 + gpu);
+      if (stuck)
+         shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT] = sim_argument - 1;
+      if (i >= frames - 60 && (int64_t)shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT] < sim_argument)
+         ++*behind;
+      __wrap_sceVideoOutSubmitFlip(1, 0, PS5_VIDEO_OUT_FLIP_VSYNC, ++sim_argument);
+      const uint64_t next = ((sim_now + P / 2 + gpu) / P + 1) * P;
+      last_at = next > last_at + P ? next : last_at + P;
+      queue[sim_argument % 8].argument = sim_argument;
+      queue[sim_argument % 8].at = last_at;
+   }
+   return drops;
+}
+
 /* 64 wakes of a display of `period`, the latest at `end`, each late by up to 300 us, one of them by 5 ms */
 static int estimate(uint64_t period, uint64_t end, uint64_t *out_period, uint64_t *out_vblank)
 {
@@ -72,23 +129,6 @@ int main(void)
    ps5_flip_take(&taken);
    CHECK(taken.flips == 0);
 
-   /* The queue: every frame presented while the one before waits to show is one refresh late. The sixth in a
-    * row says to drop; a present that finds the queue empty starts the count over, and pictures that are not
-    * a game frame's do not count. */
-   int64_t argument = 8;
-   for (int i = 0; i < 5; i++, argument++) {
-      __wrap_sceVideoOutSubmitFlip(1, 0, PS5_VIDEO_OUT_FLIP_VSYNC, argument);
-      CHECK(!ps5_present(ready_at));
-      CHECK(!ps5_present(0));
-   }
-   shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT] = argument - 1;
-   CHECK(!ps5_present(ready_at));
-   shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT] = argument - 2;
-   for (int i = 0; i < 5; i++)
-      CHECK(!ps5_present(ready_at));
-   CHECK(ps5_present(ready_at));
-   CHECK(!ps5_present(ready_at));
-
    /* Two flips waiting, as three images allow: each is timed from its own frame */
    ps5_flip_take(&taken);
    ready_count = 0;
@@ -102,6 +142,18 @@ int main(void)
    vblank(ready_at + 37000000);
    ps5_flip_take(&taken);
    CHECK(taken.flips == 2 && taken.total_ns == 41000000 && taken.max_ns == 21000000);
+
+   /* A slow GPU is not a queue, though each present finds the flip before it still to show */
+   int behind = 0;
+   for (uint64_t gpu = 2000000; gpu <= 16000000; gpu += 2000000)
+      CHECK(run(200, gpu, 0, 0, &behind) == 0 && behind == 0);
+   /* A real one: one drop and it is gone */
+   CHECK(run(200, 2000000, 1, 0, &behind) == 1 && behind == 0);
+   /* Two deep, as after a long pause: gone within 2 s */
+   CHECK(run(120, 2000000, 2, 0, &behind) <= 3 && behind == 0);
+   /* One that drops do not cure: they get rarer, not one in seven for ever */
+   const int drops = run(3600, 2000000, 0, 1, &behind);
+   CHECK(drops > 0 && drops <= 10);
    puts("present_test: ok");
    return 0;
 }
