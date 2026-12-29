@@ -34,7 +34,7 @@ O Aurora continua igual. O driver de vídeo `ps5/sdl/SDL_ps5video.c` entrega a s
 - O driver veio do PS5_WindWakerHD (Zlib). É um driver SDL completo, melhor que o enxerto no driver dummy que o Switch usa. O nome dele é `ps5`.
 - O driver cria a própria superfície. O RADV informa resolução nativa de 3840×2160 em qualquer TV (`wsi_common_videoout.c`), e `SDL_Vulkan_Display_CreateSurface` renderizaria em 4K. A swapchain tem o tamanho do modo.
 - FIFO é o único modo de apresentação.
-- Os patches no SDL 3.4.4 do Aurora, com o que aceita driver sem versão de conformidade, estão em `AuroraSDL3Patches.cmake` e só valem para o PS5.
+- Os patches no SDL 3.4.4 do Aurora, com o que aceita driver sem versão de conformidade, estão em `AuroraSDL3Patches.cmake` e não mudam o SDL do PC.
 
 Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 
