@@ -20,6 +20,24 @@ inline std::string Playing(const std::string& chosen, const std::vector<std::str
     return std::find(builds.begin(), builds.end(), chosen) != builds.end() ? chosen : builds.front();
 }
 
+// Each game keeps its own switched-on cheats in userdata/Cheats. `pack` is the card folder whose codes load; empty is
+// Brawl itself, which keeps the PC's file.
+inline std::string CheatFileName(const std::string& pack) {
+    return pack.empty() ? "RSBE01.ini" : "RSBE01-" + pack + ".ini";
+}
+
+// The card folder `codes` (what gecko.cpp loads) is in; empty when they are no pack's (userdata/Codes, or none).
+inline std::string CardPack(const std::filesystem::path& codes, const std::filesystem::path& card) {
+    const auto folder = codes.parent_path();
+    return folder.parent_path() == card ? folder.filename().string() : std::string();
+}
+
+// The game a cheat file belongs to, as the menu names it: CheatFileName backwards.
+inline std::string CheatGame(const std::string& file) {
+    const std::string stem = std::filesystem::path(file).stem().string();
+    return stem.size() > 7 ? stem.substr(7) : "Brawl";
+}
+
 struct FileMod {
     std::filesystem::path folder;
     std::string name;

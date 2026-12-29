@@ -24,6 +24,10 @@
 
 #include <xxhash.h>
 
+#if defined(MKW_PLATFORM_PS5) || defined(MKW_PS5_TITLE_TEST)
+#include "ps5_mods.h"  // ps5/include
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -168,7 +172,8 @@ std::vector<Gecko::Cheat> g_cheats;
 std::vector<std::string> g_cheatFileLines;  // the file as read, minus [Gecko_Enabled], written back with it
 std::string g_cheatProblem;
 
-fs::path CheatFilePath() { return RuntimeConfigFile::ApplicationDataDirectory() / "Cheats" / "RSBE01.ini"; }
+std::string g_cheatFileName = "RSBE01.ini";  // PS5: the running game's own, set by Install
+fs::path CheatFilePath() { return RuntimeConfigFile::ApplicationDataDirectory() / "Cheats" / g_cheatFileName; }
 
 bool ParseCodeLine(const std::string& line, uint32_t& hi, uint32_t& lo) {
     if (line.size() < 17 || line[8] != ' ') return false;
@@ -265,8 +270,9 @@ void SaveCheats() {
     for (const auto& cheat : g_cheats) if (cheat.enabled) out << "$" << cheat.name << "\n";
 }
 
-// The mods' codes then the switched-on cheats, ended; false when they do not fit (the cheats are left out then).
-bool WriteCodeList() {
+// The mods' codes then the switched-on cheats, ended, written from byte `from` on; false when they do not fit (the
+// cheats are left out then).
+bool WriteCodeList(size_t from = 0) {
     std::vector<uint8_t> list = g_modCodes;
     auto push = [&](uint32_t w) { for (int sh = 24; sh >= 0; sh -= 8) list.push_back(static_cast<uint8_t>(w >> sh)); };
     for (const auto& cheat : g_cheats) if (cheat.enabled) for (uint32_t w : cheat.words) push(w);
@@ -280,8 +286,8 @@ bool WriteCodeList() {
         push(0xF0000000u);
         push(0);
     }
-    BrawlDirtyMemory::Mark(g_listStart,list.size());
-    std::memcpy(Memory::GetPointer(g_listStart, list.size()), list.data(), list.size());
+    BrawlDirtyMemory::Mark(g_listStart + from, list.size() - from);
+    std::memcpy(Memory::GetPointer(g_listStart + from, list.size() - from), list.data() + from, list.size() - from);
     return g_cheatProblem.empty();
 }
 
@@ -312,9 +318,16 @@ std::string BuildIdentity() {
 
 void Install() {
     static constexpr uint8_t kMagic[8] = {0x00, 0xD0, 0xC0, 0xDE, 0x00, 0xD0, 0xC0, 0xDE};
+    const auto codesPath = FindCodes();
+#if defined(MKW_PLATFORM_PS5) || defined(MKW_PS5_TITLE_TEST)
+    // Each card pack has its own cheat file. Fixed here: a pack chosen in the menu later must not take this list.
+    if (codesPath) {
+        g_cheatFileName = Ps5Mods::CheatFileName(
+            Ps5Mods::CardPack(*codesPath, RuntimeConfigFile::ApplicationDataDirectory() / "SD"));
+    }
+#endif
     // Online play runs every player's game in step: no cheats there.
     if (!DetClock::Enabled()) LoadCheats();
-    const auto codesPath = FindCodes();
     std::vector<uint8_t> codes(kMagic, kMagic + 8);
     GameConfig config;
     if (codesPath) {
@@ -378,7 +391,12 @@ bool SetCheatEnabled(size_t index, bool enabled) {
     if (index >= g_cheats.size() || !CheatsAvailable() || !g_cheats[index].usable) return false;
     g_cheats[index].enabled = enabled;
     SaveCheats();
+#if defined(MKW_PLATFORM_PS5) || defined(MKW_PS5_TITLE_TEST)
+    // A running mod keeps state inside its own codes: writing them again crashes the game. Only what follows them.
+    return WriteCodeList(g_modCodes.size());
+#else
     return WriteCodeList();
+#endif
 }
 
 const std::string& CheatProblem() { return g_cheatProblem; }
