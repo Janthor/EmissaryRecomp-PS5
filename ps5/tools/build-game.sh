@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# From the person's own disc image to the game's title folder for the PS5: translate (when the
-# translator's inputs or the disc changed), compile and link, package.
+# From the person's own disc image to the game's title folder for the PS5: translate (when what the
+# translator reads or the disc changed: translate.py), compile and link, package.
 #
 #   ps5/tools/build-game.sh DISC [OUT_DIR]      default build/ps5-game
 #
@@ -11,6 +11,8 @@
 #   JOBS             parallel compiles (default 4)
 #   PS5_VULKAN_DIR   PS5_Vulkan, set up by setup.sh (default ../ref/PS5_Vulkan)
 #   PS5_PAYLOAD_SDK  the SDK (default ../ref/toolchain/ps5-payload-sdk)
+#
+# Another worktree can build into the same OUT_DIR: only what differs from the last build recompiles.
 #
 # Needs about 7 GB of RAM headroom; on a busy machine run it under a memory limit, such as
 # systemd-run --user --scope -p MemoryMax=7G.
@@ -29,17 +31,23 @@ export TMPDIR=$out/tmp   # the compiler's and the linker's scratch files: /tmp m
 
 # The translator's project file asks for .NET's server GC, one heap per CPU: it then runs out of
 # memory on a 16 GB PC with other programs open
-DOTNET_gcServer=0 python3 "$root/tools/build.py" --cmake cmake --translate-only --disc="$disc" \
+DOTNET_gcServer=0 python3 "$root/ps5/tools/translate.py" --cmake cmake --translate-only --disc="$disc" \
     --build-dir="$out/translate" --jobs="$jobs"
 
+# The title compiles ps5/ from a copy whose path does not name this worktree, or every build from another one would
+# recompile everything. Copied by content: a file that differs gets a new mtime, the others keep theirs.
+port=$out/port
+mkdir -p "$port"
+rsync -rpc --delete "$root/ps5" "$port/"
+
 console=$out/console.o
-sh "$root/ps5/tools/cc-init-array.sh" "$sdk/bin/prospero-clang" -O2 -g1 -c "$root/ps5/src/console.c" -o "$console"
+sh "$port/ps5/tools/cc-init-array.sh" "$sdk/bin/prospero-clang" -O2 -g1 -c "$port/ps5/src/console.c" -o "$console"
 # The staged tree of the translation, which has generated/ beside runtime/
 cmake -G Ninja -S "$out/translate/source/wiicompiled/runtime" -B "$out/native" \
     -DCMAKE_TOOLCHAIN_FILE="$sdk/toolchain/prospero.cmake" \
-    -DCMAKE_PROJECT_mkw_recompiled_INCLUDE="$root/ps5/cmake/ps5-title.cmake" \
-    -DPS5_PORT_DIR="$root" -DPS5_VULKAN_DIR="$vulkan" -DPS5_CONSOLE_OBJECT="$console" \
-    -DPS5_SCE_SYS="$root/ps5/sce_sys" \
+    -DCMAKE_PROJECT_mkw_recompiled_INCLUDE="$port/ps5/cmake/ps5-title.cmake" \
+    -DPS5_PORT_DIR="$port" -DPS5_VULKAN_DIR="$vulkan" -DPS5_CONSOLE_OBJECT="$console" \
+    -DPS5_SCE_SYS="$port/ps5/sce_sys" \
     -DCMAKE_BUILD_TYPE=Release -DMKW_TRANSLATED_COMPILE_JOBS="$jobs" \
     -DMKW_BUILD_PRODUCTS=ON -DBRAWL_ONLINE_ROOT=
 # expansion_gate.py (a report after the link) starts one objdump per CPU unless told otherwise
