@@ -73,7 +73,8 @@ Não é preciso instalar o .NET no sistema. `ccache` não está instalado; ajuda
 |---|---|
 | `PS5_Vulkan` | `7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc` |
 | `PS5_Mesa` | `1ba9874f478657ccf6da72ce55f0260164cc0bd0` |
-| `PS5_PayloadSDK` (fork Mihawk), pelo PS5_Vulkan | `b83202be73e930050e00de0f1b4d9ec46c0391bf` |
+| `PS5_PayloadSDK` (fork Mihawk), para o RADV, pelo PS5_Vulkan | `b83202be73e930050e00de0f1b4d9ec46c0391bf` |
+| `PS5_PayloadSDK` (fork Mihawk), para os títulos, em `ref/toolchain/ps5-payload-sdk` | `88d6e41ec7ee7e76d871ff14cd78b5cc4c8e5989` |
 | `PS5_VulkanTemplate` | `91179df760df1e6c6f2d4d172bc435319d79ff3c` |
 
 Os quatro ficam lado a lado, porque os scripts procuram os vizinhos por caminho relativo.
@@ -81,18 +82,23 @@ Os quatro ficam lado a lado, porque os scripts procuram os vizinhos por caminho 
 ### Passos
 
 ```sh
-cd <raiz>/ref/PS5_Vulkan
-BUILD_JOBS=5 bash tools/setup-native-dependencies.sh
-bash tools/rebuild-libc.sh              # gera runtime/libc.prx, sem arquivo da Sony
-export PS5_CLANG=<raiz>/ref/toolchain/ps5-clang   # ver a armadilha abaixo
-bash tools/build-radv.sh release
-RADV_ARCHIVE=$PWD/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a \
-  bash tools/build-radv-title.sh        # título de teste em dist/PPSA99014
+ps5/tools/setup.sh            # monta ../ref; outra pasta como argumento, JOBS=n para limitar (padrão 5)
 ```
 
-`build-radv.sh` usa todos os núcleos. Para limitar, aponte `NINJA` para um script que chame `ninja -j5 "$@"`.
+São dois SDKs. O do RADV é antigo para o port: não tem `ps5_vrange_commit` nem `ps5_localeconv` e não zera a memória direta que entrega. O PS5_WindWakerHD faz o mesmo, com o RADV num SDK e o título em outro mais novo.
 
-O `libc.prx` gerado aqui tem o mesmo SHA-256 que o PS5_Vulkan documenta (`e6ff45d1...a0036`).
+O script baixa as revisões da tabela (menos o PS5_VulkanTemplate), o zlib e o `compiler-rt`, confere os hashes e gera o SDK, o `libc.prx`, o `ps5-native-tool` e o RADV release. Ao final, imprime as variáveis para o build de um título. O que já está na revisão certa não é refeito.
+
+Medido em 2026-12-28, em pasta vazia, com 5 jobs: 1 min 58 s e 2,1 GB. O `libc.prx` saiu com o SHA-256 que o PS5_Vulkan documenta (`e6ff45d1...a0036`).
+
+Para o título de teste do RADV:
+
+```sh
+cd <raiz>/ref/PS5_Vulkan
+export PS5_CLANG=<raiz>/ref/toolchain/ps5-clang   # ver a armadilha abaixo
+RADV_ARCHIVE=$PWD/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a \
+  bash tools/build-radv-title.sh        # dist/PPSA99014
+```
 
 ### Armadilha 1: AVX-512 vindo do `compiler-rt` do sistema
 
@@ -100,11 +106,11 @@ O primeiro título morreu antes do `main`, com SIGILL ("privileged instruction f
 
 O `radv-link.sh` liga o `libclang_rt.builtins-x86_64.a` do PC. No CachyOS esse pacote é compilado para x86-64-v4, com AVX-512. O Zen 2 do PS5 não tem AVX-512.
 
-Correção: usar o `compiler-rt` do repositório oficial do Arch (x86-64 básico). O script `ref/toolchain/ps5-clang` responde a `--print-resource-dir` com a pasta dessa biblioteca e repassa o resto ao clang do sistema.
+Correção: usar o `compiler-rt` do repositório oficial do Arch (x86-64 básico). O `setup.sh` baixa o pacote e escreve o `ref/toolchain/ps5-clang`, que responde a `--print-resource-dir` com a pasta dessa biblioteca e repassa o resto ao clang do sistema.
 
 - Pacote: `compiler-rt-23.1.7-2-x86_64.pkg.tar.zst`, assinatura conferida com `pacman-key --verify`.
 - `libclang_rt.builtins-x86_64.a`: SHA-256 `913a97621a6d697b30094eb51d6c7ef4dbe99a2b68d4cfd873a797460e8f4b9e`.
-- Ao atualizar o clang, troque o pacote pela mesma versão.
+- Ao atualizar o clang, troque o pacote pela mesma versão (URL e hash no `setup.sh`).
 
 **Regra:** todo ELF do port passa por esta verificação antes de ir ao console. Só as funções `blake3_*_avx512` podem aparecer; o Mesa as escolhe em tempo de execução pelo `cpuid`.
 
@@ -118,13 +124,7 @@ O script procura o prefixo EVEX (byte `62`), não o texto `%zmm`. Na biblioteca 
 
 ### Armadilha 2: `zlib.net` pode não responder
 
-Nesta rede o endereço não resolve e o setup para no zlib. Baixe o mesmo arquivo do GitHub e rode o setup outra vez; o script confere o hash.
-
-```sh
-curl -fL -o .deps/native/zlib/zlib-1.3.2.tar.gz \
-  https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz
-echo "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16  .deps/native/zlib/zlib-1.3.2.tar.gz" | sha256sum -c
-```
+Nesta rede o endereço não resolve e o setup do PS5_Vulkan para no zlib. O `setup.sh` baixa antes o mesmo arquivo do GitHub; o script deles confere o hash e o aceita.
 
 ### Armadilha 3: `new-title.py` faz commit
 
