@@ -12,9 +12,9 @@
  *
  * printf, puts and putchar use the console libc's own stream, which goes nowhere, so reassigning
  * stdout does not reach them. link-title.sh wraps every writer instead: what goes to stdout or
- * stderr is written to klog at once, on the caller's thread, so a crash loses nothing. Not through
- * ps5_klog_capture_stderr, whose pipe and thread hold lines a crash would take with it. Each record
- * is also written to the log file with write(), so it is the kernel's when the call returns.
+ * stderr goes to klog and the log file. Before main reaches the game that happens at once, on the
+ * caller's thread. From there on the caller only copies the line into memory, and log_file.h's
+ * thread writes it within half a second; the ends of a run that it names flush what is left.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -45,51 +45,54 @@ void __real_perror(const char *text);
 ssize_t __real_write(int fd, const void *data, size_t size);
 int __real_main(int argc, char **argv);
 
+/* a log file on descriptor 1 or 2 would recurse through the wrapper below */
+#define LOG_WRITE __real_write
+#define LOG_KLOG(text) sceKernelDebugOutText(0, text)
+#define LOG_EXIT(status) title_exit(status)
+static _Noreturn void title_exit(int status);
+#include "log_file.h"
+
+/* How a title ends cleanly: the shell is asked to close it, does so later, and this must not return.
+ * The exit system call is answered with SIGSYS, which the console reports as a crash. */
+static _Noreturn void
+title_exit(int status)
+{
+   /* a clean end keeps what the files hold: the NAND's are not flushed after each write */
+   if (status == 0)
+      fflush(NULL);
+   printf("exit status %d\n", status);
+   sceSystemServiceLoadExec("exit", NULL);
+   for (;;)
+      sceKernelUsleep(100000);
+}
+
+/* exit() ends in libc's own _exit, which no wrapper reaches: the first handler registered runs after
+ * all the others and ends the title before it gets there */
+static int exit_status = -1;
+
+static void
+end_of_exit(void)
+{
+   fflush(NULL);
+   title_exit(exit_status);
+}
+
+_Noreturn void __real_exit(int status);
+
+_Noreturn void
+__wrap_exit(int status)
+{
+   exit_status = status;
+   __real_exit(status);
+}
+
 static int
 is_console(const FILE *stream)
 {
    return stream == stdout || stream == stderr;
 }
 
-static int log_file = -1;
-
-/* shortcut: a run's file stops here, far under the 1.3 GiB after which writes to /app0 slow to
- * 2 MiB/s; rotate within a run when the game prints this much and its end is needed */
-#define LOG_LIMIT (64u << 20)
-
-static void
-log_append(const char *text, size_t length)
-{
-   while (length) {
-      /* not the wrapper below: a log file on descriptor 1 or 2 would recurse */
-      const ssize_t written = __real_write(log_file, text, length);
-      if (written <= 0)
-         return;
-      text += written;
-      length -= (size_t)written;
-   }
-}
-
-static void
-record_out(const char *record)
-{
-   static _Atomic size_t log_bytes;
-   sceKernelDebugOutText(0, record);
-   if (log_file < 0)
-      return;
-   const size_t length = strlen(record);
-   const size_t before = atomic_fetch_add(&log_bytes, length);
-   if (before >= LOG_LIMIT)
-      return;
-   log_append(record, length);
-   if (before + length >= LOG_LIMIT) {
-      static const char full[] = "[emissary] the log file is full: the rest is in klog only\n";
-      sceKernelDebugOutText(0, full);
-      log_append(full, sizeof(full) - 1);
-   }
-}
-
-/* One klog record for each line, or for the part of a line a call wrote: nothing is held back.
+/* One record for each line, or for the part of a line a call wrote: no part waits for its newline.
  * shortcut: line_start is not locked, so two threads writing parts of lines can misplace a prefix */
 static void
 emit(const char *text, size_t length)
@@ -102,7 +105,7 @@ emit(const char *text, size_t length)
          part = 900;
       char record[1024];
       snprintf(record, sizeof(record), "%s%.*s", line_start ? "[emissary] " : "", (int)part, text);
-      record_out(record);
+      log_record(record);
       line_start = text[part - 1] == '\n';
       text += part;
       length -= part;
@@ -257,6 +260,7 @@ __attribute__((constructor(101))) static void
 console_start(void)
 {
    sceSystemServiceHideSplashScreen();
+   atexit(end_of_exit);
    make_folder("/app0/userdata");
    make_folder("/app0/userdata/logs");
    make_folder("/app0/disc");
@@ -293,17 +297,16 @@ __wrap_main(int argc, char **argv)
              (unsigned long long)(memory.flexible_bytes >> 20));
    else
       printf("boot: memory query failed\n");
+   log_batch();
    return __real_main(1, arguments);
 }
 
-/* The CRT calls this after main. exit() would be reported as a crash, so the shell is asked to
- * close the title; it does so later, and this must not return. */
+/* The CRT calls this after main */
 void
 catchReturnFromMain(int status)
 {
    fprintf(stderr, "main returned %d\n", status);
    fflush(NULL);
-   sceSystemServiceLoadExec("exit", NULL);
-   for (;;)
-      sceKernelUsleep(100000);
+   log_finish();
+   title_exit(status);
 }

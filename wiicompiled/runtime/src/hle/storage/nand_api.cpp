@@ -278,7 +278,11 @@ extern "C" int32_t NANDWrite_HLE(uint32_t fileInfoPtr, uint32_t bufferPtr, uint3
     }
 
     size_t bytesWritten = std::fwrite(buffer, 1, length, handle->file);
+#if !defined(MKW_PLATFORM_PS5)
+    // A console write costs a millisecond whatever its size, and Brawl creates collect.vff in 28,000 of 512
+    // bytes: there the buffer goes out when it fills, and the close flushes and fsyncs (CommitAndCloseFd).
     std::fflush(handle->file);
+#endif
     handle->written = true;
     return static_cast<int32_t>(bytesWritten);
 }
