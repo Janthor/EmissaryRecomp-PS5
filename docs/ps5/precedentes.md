@@ -9,6 +9,8 @@ Siglas usadas nas referências:
 - `V/` = `ref/PS5_Vulkan/`
 - `P/` = `ref/PS5_PayloadSDK/platform/`
 - `WW/` = `ref/WindWakerHD/`
+- `F/` = `ref/faceship-ps5/` (`6e56579`) e `FB/` = `ref/faceship-base/` (`5ef26a5`), Super Mario Galaxy 2
+- `G1/` = `ref/PS5_MarioGalaxy/` (`0444596`), Super Mario Galaxy
 - `E/` = `EmissaryRecomp/wiicompiled/`
 
 ## 1. Resumo
@@ -164,6 +166,25 @@ O Dusklight declara que ninguém confirmou como o som soa (`D/README.md`, Status
 | `::link` ausente | `rename` com lock de diretório (`wiicompiled-ps5-nand-publication.patch`) | Plataforma liga `link` a `ps5_link` se existir (`V/tools/radv-link.sh`, fim) | Aplicar o trecho do mkwii em `E/runtime/include/nand_settings.h` (ele aplica) | GPL-3.0 |
 | FTP não escreve na pasta | | `chmod 0777` (`D/ps5/patches/dusklight.patch`, `texture_replacements.cpp`) | Fazer o mesmo para mods | |
 | Espaço livre | `statvfs` retorna erro (`filesystem_ps5.cpp:99`) | `ps5_statvfs` | Plataforma | |
+
+#### Custo de escrever, e como cada port lida com ele
+
+Leitura de código de 2026-12-29. Os números de `P/docs/PROBE.md` são do autor da plataforma, não nossos.
+
+- Um `write()` custa cerca de 3,3 ms, qualquer que seja o tamanho. O port do primeiro Galaxy fala em mais de 100 ms (`G1/ps5/src/main.cpp:100-103`).
+- Um título grava cerca de 1,3 GiB a 242 MiB/s. Depois cai para cerca de 2 MiB/s, e só recupera parado. O limite é do processo e vale para o que chega ao armazenamento, não para a chamada usada (`P/docs/PROBE.md`, "Sustained writes").
+- Ler é barato: 1,9 a 3,7 GiB/s.
+
+| Port | Save | Log |
+|---|---|---|
+| mkwii-ps5 | Igual ao nosso: `fwrite` e `fflush` a cada `NANDWrite` (`ref/WiiCompiled/runtime/src/hle/storage/nand_api.cpp:297`) | Fila de 1 MiB e uma thread com um `write` a cada 500 ms; perde linhas se a fila encher (`M/ps5/runtime/async_log.cpp`) |
+| FaceShip (Galaxy 2) | Grava em uma cópia `<nome>.writing`; no fechamento faz `sync_all` e `rename`. Não junta as gravações (`FB/crates/hw/src/ios/fs.rs:1-20,686`) | Um `write` por mensagem, no klog e em arquivo (`F/title/output.c`) |
+| PS5_MarioGalaxy (Galaxy 1) | `write` direto por chamada (`G1/ps5/compat/src/files.cpp:355`); `rename` no lugar de link físico, que `/data` não tem (`G1/NOTES.md:156`) | Buffer de 1 MiB, descarregado a cada segundo e no fim (`G1/ps5/src/main.cpp:98-131,178`) |
+| Dusklight | O jogo grava setores inteiros de 8 KiB, em uma thread própria (`ref/dusklight-ps5/src/m_Do/m_Do_MemCardRWmng.cpp`, `m_Do_MemCard.cpp:111`) | Só klog |
+
+Nenhum deles resolve o nosso caso no save: o Brawl cria o `collect.vff`, de 14,6 MB, em gravações de 512 bytes. Para o log há dois precedentes, o do Mario Kart e o do Galaxy 1.
+
+O que medimos no 14.42 em 2026-12-29, criando o save: 223 `NANDWrite` por segundo no começo e 17 a 18 depois. Cada um fazia dois `write`: a linha de rastro no log e o `fflush` do save. Dessas linhas vieram 21.774 das 22.453 do log. Hipótese não provada: cada `write` pequeno gasta um bloco de 64 KiB do orçamento, porque 18 x 2 x 64 KiB dá 2,2 MiB/s, igual ao teto.
 
 ### 2.12 Leitura da imagem de disco
 
