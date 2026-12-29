@@ -14,14 +14,14 @@ Escrito em 2026-12-29, 13 h. Trocar este bloco a cada marco: a pessoa responsáv
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
-1. **5.4, gerenciador de mods:** código em `ps5` e título pronto em `wt-4.8-traducao/build/ps5-game`. Falta só o teste no console, que não começou porque havia um aplicativo aberto (`PPSA94011`). `planos/5.4-gestor-de-mods.md`, "Teste" e "Onde parou".
-2. **5.5, mods de teste:** o save passou no PC. Falta medir P+Ex e Minus no console, junto com a 5.4.
+1. **5.4, gerenciador de mods:** funciona no console e está instalado no jogo da pessoa. Faltam duas correções, na worktree `wt-5.4-gestor-de-mods`: o Brawl Minus trava e os mods de arquivo não têm efeito. `planos/5.4-gestor-de-mods.md`, "Onde parou".
+2. **5.5, mods de teste:** o save passou no PC e no console. O P+Ex luta a 59,9 fps no console; o Minus depende da correção acima.
 3. **4.12 (c), driver do adaptador de GameCube:** falta escrever. `planos/4.12-adaptador-gamecube.md`, passo (c). O teste final precisa da pessoa com o controle na mão.
 4. **6.7, velocidade do quadro refeito:** faltam o amostrador, a afinidade e o título de medidas. `planos/6.7-velocidade.md`.
 
 5.4 e 6.7 usam a mesma pasta de build do PS5 (`wt-4.8-traducao/build/ps5-game`), uma de cada vez.
 
-**No console:** nada aberto. O jogo da pessoa abre no Brawl puro, com o `userdata` dela conferido. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a sonda USB.
+**No console:** o jogo da pessoa abre no Brawl puro, com o save dela conferido por hash. Os três pacotes e o metal-mario (desligado) estão no `userdata` dela. Cópia do save, do `Config.toml` e do título anterior em `ref/mods/backup-console-2026-12-29/`. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a sonda USB.
 
 **Sem resposta da pessoa:** apagar as nove `shot_*.bmp` antigas da pasta do jogo no console. Não apagar sem isso.
 
