@@ -77,6 +77,11 @@ for name in "${shims[@]}"; do radv_link_flags+=("--defsym=$name=ps5dl_$name"); d
 for name in printf vprintf fprintf vfprintf puts fputs putchar putc fputc fwrite perror main; do
     radv_link_flags+=("--wrap=$name")
 done
+# src/shims.c: the console's sysconf counts 16 CPUs
+radv_link_flags+=(--wrap=sysconf)
+# A weak name nobody defines (the runtime's translations that only other builds have, the profiler's
+# hook) is null, as on the PC. As an import, the title converter would refuse it: no module exports it.
+radv_link_flags+=(-z nodynamic-undefined-weak)
 
 elf=$link/title.elf
 "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr "${radv_link_flags[@]}" \

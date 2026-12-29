@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /* Nothing a title writes to is a terminal: its output goes to klog. */
 int
@@ -132,6 +133,23 @@ ps5dl_getcwd(char *buffer, size_t size)
    if (buffer)
       memcpy(buffer, folder, sizeof folder);
    return buffer;
+}
+
+/* The console's sysconf counts 16 CPUs and a title gets 13: hardware_concurrency (libc++) and SDL ask.
+ * The platform's answer asks sysconf itself for what it does not know, so that call goes through. */
+long ps5_sysconf(int name);
+long __real_sysconf(int name);
+
+long
+__wrap_sysconf(int name)
+{
+   static _Thread_local char asking;
+   if ((name != _SC_NPROCESSORS_CONF && name != _SC_NPROCESSORS_ONLN) || asking)
+      return __real_sysconf(name);
+   asking = 1;
+   const long cpus = ps5_sysconf(name);
+   asking = 0;
+   return cpus;
 }
 
 /* lstat does not work for a title (anything but a missing file's ENOENT made
