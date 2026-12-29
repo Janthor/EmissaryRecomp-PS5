@@ -1,21 +1,35 @@
 /*
- * What every title of this port does around main: standard output and error in klog, the shell's
- * splash dismissed, and a clean end.
+ * What every title of this port does around main: standard output and error in klog and in a log
+ * file, the shell's splash dismissed, the folders under /app0, env.txt into the environment, the
+ * floating-point state and the free memory checked, and a clean end.
+ *
+ * A title sees its own folder, /app0, and nothing of /data:
+ *
+ *   /app0/disc/                 the disc image
+ *   /app0/userdata/             the runtime's files (platform/host_platform.cpp)
+ *   /app0/userdata/logs/        this run's output, and the last run's
+ *   /app0/env.txt               optional NAME=value lines, read before any constructor asks
  *
  * printf, puts and putchar use the console libc's own stream, which goes nowhere, so reassigning
  * stdout does not reach them. link-title.sh wraps every writer instead: what goes to stdout or
  * stderr is written to klog at once, on the caller's thread, so a crash loses nothing. Not through
- * ps5_klog_capture_stderr, whose pipe and thread hold lines a crash would take with it.
+ * ps5_klog_capture_stderr, whose pipe and thread hold lines a crash would take with it. Each record
+ * is also written to the log file with write(), so it is the kernel's when the call returns.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <ps5platform/klog.h>
+#include <ps5platform/memory.h>
 
 #include <errno.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+
+#include "boot.h"
 
 int sceSystemServiceHideSplashScreen(void);
 int sceSystemServiceLoadExec(const char *path, const char *const *argv);
@@ -27,11 +41,49 @@ int __real_fputc(int c, FILE *stream);
 int __real_putc(int c, FILE *stream);
 size_t __real_fwrite(const void *data, size_t size, size_t count, FILE *stream);
 void __real_perror(const char *text);
+int __real_main(int argc, char **argv);
 
 static int
 is_console(const FILE *stream)
 {
    return stream == stdout || stream == stderr;
+}
+
+static int log_file = -1;
+
+/* shortcut: a run's file stops here, far under the 1.3 GiB after which writes to /app0 slow to
+ * 2 MiB/s; rotate within a run when the game prints this much and its end is needed */
+#define LOG_LIMIT (64u << 20)
+
+static void
+log_append(const char *text, size_t length)
+{
+   while (length) {
+      const ssize_t written = write(log_file, text, length);
+      if (written <= 0)
+         return;
+      text += written;
+      length -= (size_t)written;
+   }
+}
+
+static void
+record_out(const char *record)
+{
+   static _Atomic size_t log_bytes;
+   sceKernelDebugOutText(0, record);
+   if (log_file < 0)
+      return;
+   const size_t length = strlen(record);
+   const size_t before = atomic_fetch_add(&log_bytes, length);
+   if (before >= LOG_LIMIT)
+      return;
+   log_append(record, length);
+   if (before + length >= LOG_LIMIT) {
+      static const char full[] = "[emissary] the log file is full: the rest is in klog only\n";
+      sceKernelDebugOutText(0, full);
+      log_append(full, sizeof(full) - 1);
+   }
 }
 
 /* One klog record for each line, or for the part of a line a call wrote: nothing is held back.
@@ -47,7 +99,7 @@ emit(const char *text, size_t length)
          part = 900;
       char record[1024];
       snprintf(record, sizeof(record), "%s%.*s", line_start ? "[emissary] " : "", (int)part, text);
-      sceKernelDebugOutText(0, record);
+      record_out(record);
       line_start = text[part - 1] == '\n';
       text += part;
       length -= part;
@@ -177,11 +229,58 @@ __wrap_perror(const char *text)
       console_printf("%s\n", strerror(error));
 }
 
-/* First of the constructors, so that the splash does not wait for the others */
+/* The kernel applies no file mode mask, but a title's folders are not the FTP server's until chmod */
+static void
+make_folder(const char *path)
+{
+   if (mkdir(path, 0777) != 0 && errno != EEXIST)
+      printf("boot: mkdir %s: %s\n", path, strerror(errno));
+   chmod(path, 0777);
+}
+
+/* First of the constructors: the splash does not wait for the others, and those that read the
+ * environment find env.txt in it */
 __attribute__((constructor(101))) static void
 console_start(void)
 {
    sceSystemServiceHideSplashScreen();
+   make_folder("/app0/userdata");
+   make_folder("/app0/userdata/logs");
+   make_folder("/app0/disc");
+   log_file = boot_log_open("/app0/userdata/logs");
+   if (log_file < 0)
+      printf("boot: no log file: %s\n", strerror(errno));
+   else
+      printf("boot: log /app0/userdata/logs/emissary.log\n");
+   boot_env_load("/app0/env.txt");
+}
+
+/* link-title.sh wraps main */
+int
+__wrap_main(int argc, char **argv)
+{
+   /* The console's start arguments are not a command line, and the runtime refuses any */
+   static char name[] = "/app0/eboot.bin";
+   static char *arguments[] = {name, NULL};
+   (void)argv;
+
+   /* The six low bits only record exceptions that happened (ARQUITETURA.md 2.6) */
+   const unsigned mxcsr = __builtin_ia32_stmxcsr();
+   printf("boot: argc %d, MXCSR 0x%04x\n", argc, mxcsr);
+   if ((mxcsr & ~0x3fu) != 0x1f80) {
+      printf("boot: MXCSR is not 0x1f80: not starting\n");
+      abort();
+   }
+   struct ps5_memory_stats memory;
+   if (ps5_memory_query(&memory))
+      printf("boot: direct memory %llu MiB free of %llu MiB (largest block %llu MiB), "
+             "flexible %llu MiB free\n",
+             (unsigned long long)(memory.free_bytes >> 20), (unsigned long long)(memory.total_bytes >> 20),
+             (unsigned long long)(memory.largest_bytes >> 20),
+             (unsigned long long)(memory.flexible_bytes >> 20));
+   else
+      printf("boot: memory query failed\n");
+   return __real_main(1, arguments);
 }
 
 /* The CRT calls this after main. exit() would be reported as a crash, so the shell is asked to

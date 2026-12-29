@@ -1,0 +1,93 @@
+// The parts of the title's glue that run on the PC too (build.sh --host): src/boot.h, include/ps5_disc.h
+// and the folders host_platform.cpp answers on the console. SPDX-License-Identifier: GPL-3.0-or-later
+#include "../src/boot.h"
+#include "platform/host_platform.h"
+#include "ps5_disc.h"
+
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const char* what) {
+    if (!condition) {
+        std::printf("glue FAIL: %s\n", what);
+        ++failures;
+    }
+}
+
+std::string Read(const fs::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    std::ostringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
+void Run(const fs::path& logs, const char* text) {
+    const int fd = boot_log_open(logs.c_str());
+    Check(fd >= 0 && write(fd, text, std::strlen(text)) == static_cast<ssize_t>(std::strlen(text)), "log written");
+    close(fd);
+}
+
+bool Is(const char* name, const char* value) {
+    const char* const set = std::getenv(name);
+    return set && std::string(set) == value;
+}
+
+}  // namespace
+
+int main() {
+    char pattern[] = "/tmp/emissary-glue-XXXXXX";
+    if (!mkdtemp(pattern)) {
+        std::perror("mkdtemp");
+        return 1;
+    }
+    const fs::path root = pattern;
+
+    std::ofstream(root / "env.txt", std::ios::binary)
+        << "\xEF\xBB\xBFGLUE_FIRST=1\r\n# GLUE_COMMENT=1\n\nGLUE_PAIR=a=b c\nnot a pair\n=nameless\n"
+        << "GLUE_LONG=" << std::string(3000, 'x') << "\nGLUE_LAST=no newline";
+    boot_env_load((root / "env.txt").c_str());
+    Check(Is("GLUE_FIRST", "1"), "byte order mark and CRLF");
+    Check(!std::getenv("GLUE_COMMENT"), "comment");
+    Check(Is("GLUE_PAIR", "a=b c"), "value with '=' and space");
+    Check(!std::getenv("GLUE_LONG"), "long line ignored");
+    Check(Is("GLUE_LAST", "no newline"), "line after a long one, without newline");
+    boot_env_load((root / "missing").c_str());
+
+    Run(root, "first");
+    Check(Read(root / "emissary.log") == "first", "first run");
+    Run(root, "second");
+    Check(Read(root / "emissary.log") == "second" && Read(root / "emissary.previous.log") == "first", "second run");
+    Run(root, "third");
+    Check(Read(root / "emissary.previous.log") == "second", "third run");
+    // A last run that cannot be moved aside is appended to
+    fs::remove(root / "emissary.previous.log");
+    fs::create_directories(root / "emissary.previous.log" / "in the way");
+    Run(root, " fourth");
+    Check(Read(root / "emissary.log") == "third fourth", "rename refused keeps the last run");
+
+    Check(Ps5::DiscImages(root / "disc").empty(), "no folder");
+    fs::create_directories(root / "disc" / "folder.iso");
+    for (const char* name : {"Game (USA).RVZ", "a.iso", "notes.txt", "partial.iso.tmp"}) {
+        std::ofstream(root / "disc" / name) << "fake";
+    }
+    const auto images = Ps5::DiscImages(root / "disc");
+    Check(images.size() == 2 && images[0].filename() == "Game (USA).RVZ" && images[1].filename() == "a.iso",
+          "images by extension, sorted");
+
+    Check(RuntimePlatform::ExecutablePath() == fs::path("/app0/eboot.bin"), "executable");
+    Check(RuntimePlatform::ExecutableDirectory() == fs::path("/app0"), "executable directory");
+    Check(RuntimePlatform::ApplicationDataDirectory("WiiCompiled") == fs::path("/app0/userdata"), "user data");
+
+    fs::remove_all(root);
+    std::printf("glue: %s\n", failures ? "FAILED" : "ok");
+    return failures != 0;
+}

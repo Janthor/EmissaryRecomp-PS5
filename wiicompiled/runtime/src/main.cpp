@@ -56,6 +56,9 @@
 #if defined(__ANDROID__)
 #include <sys/system_properties.h>
 #endif
+#if defined(MKW_PLATFORM_PS5)
+#include <SDL3/SDL_hints.h>
+#endif
 #if defined(__SWITCH__)
 #include <SDL3/SDL_hints.h>
 extern "C" void HorizonTrace(const char* text);  // platform/horizon.c: the kernel debug channel
@@ -1801,6 +1804,10 @@ int RuntimeMain(int argc, char** argv) {
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         // SDL_GPU says why it rejects a Vulkan device only at verbose level.
         SDL_SetHint(SDL_HINT_LOGGING, "gpu=verbose,*=info");
+#elif defined(MKW_PLATFORM_PS5)
+        // Until the console's drivers exist (video: task 3.1, audio: 4.2), SDL's dummies, which only start when named.
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
 #endif
 #if defined(__ANDROID__)
         // Graphics debugging on a phone without a rebuild: `adb shell setprop debug.nsmbw.gfx
