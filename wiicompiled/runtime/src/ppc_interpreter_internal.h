@@ -373,6 +373,8 @@ const FastEntrySlot* JitThreadFastEntries() noexcept;
 const JitBackend* Backend();
 #if MKW_JIT
 const JitBackend* JitX64Backend();
+// Whether the environment leaves the engine on the JIT (what the boot log says). Makes no backend.
+bool JitChosenByEnvironment();
 #endif
 
 // --- what compiled code calls ---------------------------------------------------------------------------------------

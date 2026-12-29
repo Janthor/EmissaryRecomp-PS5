@@ -2951,17 +2951,20 @@ Mode JitOrCached() {
     return jit ? Mode::Jit : Mode::Cached;
 }
 
+// What the environment asks for; Jit whether or not this build has a backend (asking would make one).
+Mode EnvironmentMode() {
+    const char* interp = std::getenv("BRAWL_INTERP");
+    if (interp != nullptr && std::strcmp(interp, "classic") == 0) return Mode::Classic;
+    const char* verify = std::getenv("BRAWL_INTERP_VERIFY");
+    if (verify != nullptr && *verify && *verify != '0') return Mode::Verify;
+    const char* jit = std::getenv("BRAWL_JIT");
+    if (jit != nullptr && std::strcmp(jit, "0") == 0) return Mode::Cached;
+    return Mode::Jit;
+}
+
 // The engine the environment chooses (what InterpreterMode answers with no override set).
 Mode DefaultMode() {
-    static const Mode mode = [] {
-        const char* interp = std::getenv("BRAWL_INTERP");
-        if (interp != nullptr && std::strcmp(interp, "classic") == 0) return Mode::Classic;
-        const char* verify = std::getenv("BRAWL_INTERP_VERIFY");
-        if (verify != nullptr && *verify && *verify != '0') return Mode::Verify;
-        const char* jit = std::getenv("BRAWL_JIT");
-        if (jit != nullptr && std::strcmp(jit, "0") == 0) return Mode::Cached;
-        return JitOrCached();
-    }();
+    static const Mode mode = EnvironmentMode() == Mode::Jit ? JitOrCached() : EnvironmentMode();
     return mode;
 }
 
@@ -3029,6 +3032,10 @@ void DumpRecentBranches() {
         trail += item;
     }
     RT_LOGF(RT_TAG_RUNTIME, "interpreter: last %u branch targets on this thread, oldest first:%s\n", count, trail.c_str());
+}
+
+bool detail::JitChosenByEnvironment() {
+    return EnvironmentMode() == Mode::Jit && TracePcs().empty() && !BlockCache::Stats();
 }
 
 bool Enabled() { return g_enabled.load(std::memory_order_relaxed); }
