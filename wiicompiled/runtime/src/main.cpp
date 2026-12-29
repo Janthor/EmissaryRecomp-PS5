@@ -1919,6 +1919,9 @@ int RuntimeMain(int argc, char** argv) {
         g_auroraInitialized.store(true, std::memory_order_release);
 
         auto entry = ResolveEntry();
+#if defined(MKW_PS5_TITLE)
+        settings_overlay::Ps5TitleWait();  // "press Cross" and the mod manager, before the mods are read
+#endif
         Gecko::Install();  // mods' Gecko codes (UserData/SD/<mod>/RSBE01.GCT), before the game's first instruction
         GuestCodePatch::InterpretFromEnvironment();
         // Brawl Online's core (BRAWL_ONLINE_CORE): its settings, logs and online start before the game.
