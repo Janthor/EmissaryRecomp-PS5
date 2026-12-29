@@ -1,5 +1,7 @@
 // Draws a triangle with SDL_GPU for 15 seconds, then reads the last frame back from the GPU,
 // checks its colours and saves it. The same program runs on the console and on the PC.
+// Meanwhile it plays a tone and logs the gamepads, their buttons (each with a short rumble) and how
+// far the left stick went: the port's sound and pad drivers. Neither changes the result.
 //
 //   gpu_triangle [SECONDS]
 //
@@ -116,13 +118,49 @@ int main(int argc, char** argv) {
     SDL_GPUTexture* frame = SDL_CreateGPUTexture(device, &texture_info);
     CHECK(frame);
 
+    SDL_AudioStream* tone = nullptr;
+    const SDL_AudioSpec tone_spec{SDL_AUDIO_S16, 2, 32000};  // the game's rate, resampled to the device's
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        tone = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &tone_spec, nullptr, nullptr);
+    }
+    if (tone && SDL_ResumeAudioStreamDevice(tone)) {
+        std::printf("gpu_triangle: audio driver %s\n", SDL_GetCurrentAudioDriver());
+    } else {
+        std::printf("gpu_triangle: no sound: %s\n", SDL_GetError());
+    }
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) std::printf("gpu_triangle: no gamepads: %s\n", SDL_GetError());
+    Uint32 phase = 0;
+    int stick_min = 0, stick_max = 0;
+
     const Uint64 start = SDL_GetTicksNS();
     Uint64 second_start = start, first_second_end = 0;
     Uint32 frames = 0, second_frames = 0, first_second_frames = 0, second = 0;
     Uint32 screen_width = 0, screen_height = 0;
     bool quit = false;
     while (!quit && SDL_GetTicksNS() - start < static_cast<Uint64>(seconds) * SDL_NS_PER_SECOND) {
-        for (SDL_Event event; SDL_PollEvent(&event);) quit |= event.type == SDL_EVENT_QUIT;
+        for (SDL_Event event; SDL_PollEvent(&event);) {
+            quit |= event.type == SDL_EVENT_QUIT;
+            if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+                SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which);
+                std::printf("gpu_triangle: gamepad %u added: %s, player %d\n", event.gdevice.which,
+                            SDL_GetGamepadName(pad), SDL_GetGamepadPlayerIndex(pad) + 1);
+            } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+                std::printf("gpu_triangle: gamepad %u removed\n", event.gdevice.which);
+            } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                std::printf("gpu_triangle: gamepad %u button %s\n", event.gbutton.which,
+                            SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(event.gbutton.button)));
+                SDL_RumbleGamepad(SDL_GetGamepadFromID(event.gbutton.which), 0x8000, 0x8000, 200);
+            } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) {
+                stick_min = SDL_min(stick_min, event.gaxis.value);
+                stick_max = SDL_max(stick_max, event.gaxis.value);
+            }
+        }
+        // A 400 Hz square wave, 100 ms of it kept ahead
+        if (tone && SDL_GetAudioStreamQueued(tone) < 3200 * 4) {
+            Sint16 samples[800 * 2];
+            for (int i = 0; i < 800; ++i, ++phase) samples[2 * i] = samples[2 * i + 1] = phase % 80 < 40 ? 2000 : -2000;
+            SDL_PutAudioStreamData(tone, samples, sizeof samples);
+        }
 
         SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device);
         CHECK(commands);
@@ -179,6 +217,9 @@ int main(int argc, char** argv) {
                     (frames - first_second_frames) * double(SDL_NS_PER_SECOND) /
                         (SDL_GetTicksNS() - first_second_end));
     }
+
+    std::printf("gpu_triangle: left stick x from %d to %d\n", stick_min, stick_max);
+    SDL_DestroyAudioStream(tone);
 
     SDL_GPUTransferBufferCreateInfo transfer_info{};
     transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
