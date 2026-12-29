@@ -56,13 +56,17 @@ void Fiber(void* argument) {
 }  // namespace
 
 int FiberStressTests() {
-    if (_mm_getcsr() != 0x1f80) Fail("MXCSR is 0x1f80 at the start", -1);
+    // The low six bits are the exceptions that have happened so far, not settings
+    const unsigned mxcsr = _mm_getcsr();
+    std::printf("fibers: MXCSR 0x%04x at the start\n", mxcsr);
+    if ((mxcsr & ~0x3fu) != 0x1f80) Fail("MXCSR has its default settings at the start", -1);
     if (!HostContext::InitializeScheduler(&g_scheduler)) return 1;
     using Clock = std::chrono::steady_clock;
     const auto microseconds = [](Clock::duration d) {
         return static_cast<long>(std::chrono::duration_cast<std::chrono::microseconds>(d).count());
     };
     HostContext::Handle fibers[kFibers];
+    std::printf("fibers: creating %d\n", kFibers);
     auto start = Clock::now();
     for (long i = 0; i < kFibers; ++i) {
         fibers[i] = HostContext::Create(kStack, Fiber, reinterpret_cast<void*>(i));
@@ -71,6 +75,7 @@ int FiberStressTests() {
     std::printf("fibers: %ld us to create one\n", microseconds(Clock::now() - start) / kFibers);
     for (int i = 0; i < kFibers; ++i) HostContext::Switch(fibers[i]);  // to the bottom of Descend
 
+    std::printf("fibers: %d switches\n", 2 * kFibers * kRounds);
     start = Clock::now();
     for (int round = 0; round <= kRounds; ++round)
         for (int i = 0; i < kFibers; ++i) HostContext::Switch(fibers[i]);
@@ -79,11 +84,13 @@ int FiberStressTests() {
 
     // Stacks go back: more of them than would fit at once
     for (HostContext::Handle fiber : fibers) HostContext::Destroy(fiber);
+    std::printf("fibers: 2000 creates and destroys\n");
     for (int i = 0; i < 2000; ++i) {
         const HostContext::Handle fiber = HostContext::Create(kStack, Fiber, nullptr);
         if (!fiber) return Fail("create after 2000 destroys", i), 1;
         HostContext::Destroy(fiber);
     }
     HostContext::ShutdownScheduler(g_scheduler);
+    std::printf("fibers: done, %d failures\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

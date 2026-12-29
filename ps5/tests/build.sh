@@ -29,9 +29,15 @@ compile() { "$cxx" "${flags[@]}" -std=c++20 -c "$1" -o "$out/obj/$2.o" "${@:3}";
 compile "$tests/main.cpp" main
 compile "$tests/fiber_stress_tests.cpp" fiber_stress_tests
 compile "$runtime/src/host_context.cpp" host_context
+# The upstream test does not say which check failed, so a copy returns its line number instead of 1
+sed -e 's/return 1;/return __LINE__;/' \
+    -e 's/std::abort();/__builtin_printf("abort at line %d\\n", __LINE__), std::abort();/' \
+    "$runtime/tests/host_context_tests.cpp" >"$out/obj/host_context_tests.cpp"
 # The runtime's tests are programs: each one's main becomes <name>_main
 for name in host_context_tests lean_window_tests; do
-    compile "$runtime/tests/$name.cpp" "$name"
+    source=$runtime/tests/$name.cpp
+    [[ -e $out/obj/$name.cpp ]] && source=$out/obj/$name.cpp
+    compile "$source" "$name"
     llvm-objcopy --redefine-sym "main=${name}_main" "$out/obj/$name.o"
 done
 

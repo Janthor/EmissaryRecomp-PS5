@@ -10,8 +10,8 @@ Medido em 2026-12-28 na máquina de desenvolvimento: CachyOS, 12 threads, 15 GB 
 |---|---|
 | Tradutor (C#) no PC | Compila, 0 avisos e 0 erros |
 | Runtime + Aurora + testes no PC, sem o jogo | Compila, com 4 executáveis de teste quebrados no upstream (seção 3) |
-| Traduzir o Brawl e ligar o jogo no PC | **Não testado: não há dump RSBE01 nesta máquina** |
-| Tempo e RAM do build completo do jogo | **Não medido**, pelo mesmo motivo. É a parte mais pesada |
+| Traduzir o Brawl e ligar o jogo no PC | Traduz, compila e liga (seção 4). O jogo ainda não foi aberto |
+| Tempo e RAM do build completo do jogo | Medido (seção 4) |
 | SDK do PS5 + RADV + título | Compila e roda no FW 14.42 (`gpu-gate.md`) |
 | Runtime do EmissaryRecomp para PS5 | Não tentado; o CMake recusa a plataforma (`inventario.md`, risco 2) |
 
@@ -55,7 +55,7 @@ Com o upstream intocado: **61 de 67 passam**. As 6 falhas são do upstream, não
 
 `mkw_jit_forms_tests` leva cerca de 50 s sozinho e passa de 60 s com outros testes em paralelo. Por isso o `--timeout 120`. No PS5 o JIT fica desligado.
 
-## 4. Build do jogo no PC (ainda não executado)
+## 4. Build do jogo no PC
 
 Precisa de um dump próprio do Brawl USA (RSBE01, revisão 1 ou 2). O runtime lê `.iso`, `.ciso`, `.wbfs`, `.rvz`, `.wia` e `.gcz` direto, então não é preciso extrair nem instalar o Dolphin.
 
@@ -64,6 +64,19 @@ cmake -DDISC=/caminho/do/brawl.rvz -DJOBS=4 -P build.cmake
 ```
 
 Não é preciso instalar o .NET no sistema. `ccache` não está instalado; ajuda nas recompilações.
+
+Medido em 2026-12-28, vanilla, revisão 2, 4 jobs, com a memória do build limitada a 7 GB:
+
+| Passo | Tempo | Pico de RAM | Observação |
+|---|---:|---:|---|
+| Do disco ao fim da tradução | 67 s | | |
+| Até o link, na primeira vez | 320 s | 5152 MiB | 968 de 970 passos; o link falhava (abaixo) |
+| Retraduzir, compilar 2 objetos e ligar | 116 s | 4939 MiB | Usou o limite de 1 GiB de swap, sem faltar memória |
+
+O executável `build/native/WiiCompiled` tem 228 MB, com os símbolos. O que vai para a memória: `.text` 139,1 MB, `.rodata` 30,1 MB, `.eh_frame` 8,8 MB, `.data` 3,6 MB e `.bss` 15,0 MB, perto de 197 MB.
+
+- Qualquer mudança em `wiicompiled/runtime/src` faz o jogo ser traduzido de novo.
+- O upstream não ligava sem o core do Brawl Online, que é o padrão (`--brawl-online=off`): 42 símbolos indefinidos, com GNU ld e com lld. Corrigido em `brawl_online_core.cpp`, com respostas vazias quando `MKW_BRAWL_ONLINE_CORE` não existe. O build com o core só passou por checagem de sintaxe.
 
 ## 5. Build para PS5
 
@@ -136,3 +149,23 @@ O gerador do PS5_VulkanTemplate termina com um `git commit` e falha sem identida
 2. Registre com `games_register` na primeira vez. O FTP não é necessário.
 3. Capture o klog na porta 3232 **antes** de lançar.
 4. Lance com `games_launch`. Um erro no retorno não prova que o título não subiu: uma vez veio `launch_sony_error_0x80940033` e o título rodou. Decida pelo klog.
+
+### Ler o klog
+
+- As linhas do título começam com `[emissary] `. A última é `main returned <status>`.
+- `printf` do console não passa pelo `stdout` do SDK: trocar o `stdout` não o leva ao klog. O `link-title.sh` desvia as funções de escrita para o `ps5/src/console.c`, que escreve no klog na hora. Ficam de fora `fputws`, `fwprintf` e `write` direto nos descritores 1 e 2.
+- São normais no fechamento: `Kill for LoadExec`, `Exit spawn failed : 0x80aa001a ELF path=exit` e `CRASH KILL_END`. Sozinhos, não indicam crash.
+
+### Ver a tela no PC
+
+O console transmite pelo ProsperoSunshine 1.0.0-rc.5 (`PPSA47989`, GPL-3.0) e o PC recebe pelo Moonlight 6.2.0. Os dois estão instalados e pareados desde 2026-12-28, a pedido da pessoa responsável. O Remote Play oficial recusa a sessão neste console (`80108b12`).
+
+```sh
+# o espaço antes de PS5 faz parte do nome
+~/.local/bin/Moonlight-6.2.0-x86_64.AppImage stream 192.168.3.110 " PS5 Screen" --1080 --fps 60 --display-mode windowed
+```
+
+- Depois de reiniciar o console, envie `~/.local/share/prosperosunshine/prospero_sunshine.elf` ao carregador de ELF (`payloads_send`, porta 9021). Não está no autoload.
+- Ao abrir e ao fechar um título, a imagem para por cerca de 2 s. Um título que fecha em poucos segundos não aparece.
+- Os testes deram os mesmos tempos com e sem o Moonlight aberto. O custo para a GPU e a memória não foi medido: nas medidas de desempenho, desligue o servidor.
+- Capture só a janela do Moonlight, nunca a tela inteira nem a janela ativa, que podem mostrar conteúdo particular da pessoa.

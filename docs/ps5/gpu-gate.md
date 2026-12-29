@@ -59,4 +59,4 @@ O primeiro envio morreu com SIGILL antes do `main`. A causa era o `compiler-rt` 
 
 Build em `toolchain.md`, seção 5. Depois envie, registre, abra o klog na porta 3232 e lance. O teste do RADV também grava `/app0/radv-smoke.txt`.
 
-Os títulos `PPSA99014` e `PPSA99161` continuam no console e podem ser apagados quando não forem mais úteis.
+O `PPSA99014` foi apagado do console em 2026-12-28, a pedido da pessoa responsável. O `PPSA99161` continua lá.

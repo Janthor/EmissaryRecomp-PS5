@@ -38,13 +38,13 @@ O Aurora continua igual. Um driver de vídeo do SDL entrega a superfície por `V
 
 Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 
-### 2.2 Memória do guest: janela lean sobre memória direta (decidida)
+### 2.2 Memória do guest: janela lean sobre memória direta (provada)
 
 `MKW_LEAN_MEMORY=ON`, `MKW_FLAT_MEMORY=OFF`, `MKW_LEAN_DIRTY_MARKS=ON`, `MKW_JIT=OFF`.
 
 - **Escritas são detectadas por software.** Nem os mods nem o rollback precisam de `mprotect` com tratamento de falha (`inventario.md`, seção 3).
 - **Não usar o caminho POSIX.** `shm_open` cobra cada vista da memória flexível, e só há cerca de 403 MiB livres. A soma de pior caso não cabe.
-- As cinco funções de `lean_window.cpp` (`Reserve`, `Commit`, `MapSharedViews`, `Protect`, `MapShared`) ganham um ramo PS5 sobre `ps5_vrange_*` e `ps5_shm_*` da `libps5platform`.
+- `Reserve`, `Commit`, `MapSharedViews` e `Protect`, em `lean_window.cpp`, têm um ramo PS5 sobre `ps5_vrange_*` e `ps5_shm_*` da `libps5platform`; `MapShared` usa essas. Em 2026-12-28, `mkw_lean_window_tests` passou no 14.42, com os espelhos da MEM1 compartilhados. Falta provar com o jogo ligado.
 - Memória direta liberada volta com o conteúdo antigo. Zerar sempre ao obter.
 - Os espelhos da MEM1 precisam ser vistas da mesma memória, como no PC. Não copiar o comportamento do Switch, que não os compartilha.
 
@@ -55,16 +55,16 @@ Não fazer backend AGC. Só reabrir se o RADV for o gargalo medido.
 | Direta | 12 GiB | janela do guest, heap (`malloc`), RADV, pilhas de threads e de fibras |
 | Flexível | 448 MiB, cerca de 403 livres | imagem do ELF e o que o sistema exigir |
 
-O ELF vai conter todo o código traduzido. O tamanho dele e de onde sai essa memória não foram medidos; é a primeira medida da Fase 2.
+O `param.json` pode pedir até 1 GiB de flexível (`kernel.flexibleMemorySize: 1073741824`); a diferença sai da direta. O PS5_WindWakerHD e o título do portão gráfico pedem assim. Fonte: comentário do `new-title.py` do PS5_VulkanTemplate; o efeito não foi medido por nós. O título do portão abriu com 1 GiB no 14.42, mas as notas da `1.0.0-rc.3` do ProsperoSunshine dizem que o 13.42 recusa esse valor com `CE-105773-3` e aceita 512 MiB. Se o port for distribuído para outros firmwares, conferir.
 
-### 2.4 Fibras (aberta)
+O ELF contém todo o código traduzido. No PC, a imagem vanilla na memória tem perto de 197 MB (`toolchain.md`, seção 4), menos que os 403 MiB livres da flexível. Com code variants será maior. O tamanho do ELF do PS5 e de onde sai essa memória no console não foram medidos (tarefa 2.8).
 
-Usar o libco x86-64 que o runtime já traz, incluindo `__PROSPERO__` nas guardas de `host_context.cpp:28,300`.
+### 2.4 Fibras (provada)
 
-- Risco: com o Clang, o libco pede `mprotect(RX)` uma vez, sobre uma página da própria imagem. Não se sabe se o console aceita.
-- Teste: um programa mínimo com duas fibras, antes de ligar o runtime.
-- Plano B: o mesmo código de troca num arquivo `.S` próprio, que fica em `.text` e dispensa o `mprotect`. Não copiar o assembly do mkwii-ps5, que é GPL-3.0-only.
-- Cada fibra pede 8 MiB por `mmap` (`fiber_manager.cpp:276`). No PS5 essa pilha sai da memória direta.
+O libco x86-64 que o runtime já traz, sem mudança; `host_context.cpp` só ganhou `MKW_PLATFORM_PS5` nas guardas e a pilha própria do PS5. O console aceita o `mprotect(RX)` que o libco pede uma vez, então o plano B (a troca num `.S` próprio) não foi preciso.
+
+- Medido no 14.42 em 2026-12-28, três rodadas de `ps5/tests`: 1.000.000 de trocas em 19,3 ms (cerca de 19 ns cada) e 2000 fibras criadas e destruídas.
+- Cada fibra pede 8 MiB (`fiber_manager.cpp:276`). No PS5 essa pilha sai da memória direta, inteira na criação, com 64 KiB de guarda abaixo dela. Criar uma custa 1,5 ms, contra 0,03 ms no PC. Só importa se o jogo criar threads durante a partida; conferir na 4.4.
 
 ### 2.5 Título instalado, com tudo em `/app0` (provada)
 
@@ -88,7 +88,7 @@ Title ID: `PPSA99412`. Não aparece em nenhum dos projetos de referência; o QA 
 O netplay exige que PS5 e PC calculem igual.
 
 - Mesmas flags de ponto flutuante do PC e `MKW_HOST_ISA=v3`. Não usar `-march=znver2`.
-- MXCSR em 0x1f80 em toda thread. O CRT do PS5_Vulkan já faz isso; o boot confere e aborta se vier diferente.
+- MXCSR em 0x1f80 em toda thread. O CRT do PS5_Vulkan já faz isso; o boot confere e aborta se vier diferente. A comparação ignora os 6 bits baixos, que só registram exceções já ocorridas e não mudam o cálculo.
 - `localeconv` do console devolve ponto decimal vazio. Usar o substituto da `libps5platform`.
 - Critério: o mesmo replay, no PC e no PS5, dá os mesmos checksums por frame.
 
@@ -132,7 +132,7 @@ O toolchain usa o `prospero.cmake` do fork do SDK, em vez de copiar o `Horizon.c
 
 ## 4. Licenças
 
-O título é GPLv3. Antes de copiar um arquivo, consulte `precedentes.md`, seção 5, e mantenha o cabeçalho original. Não copiar nada do mkwii-ps5 sem decisão do arquiteto, porque é GPL-3.0-only. Não usar módulo da Sony extraído do console.
+O título é GPLv3. Antes de copiar um arquivo, consulte `precedentes.md`, seção 5, e mantenha o cabeçalho original. Não copiar nada do mkwii-ps5 sem decisão do orquestrador, porque é GPL-3.0-only. Não usar módulo da Sony extraído do console.
 
 O binário contém código do jogo e nunca é distribuído.
 
@@ -141,12 +141,12 @@ O binário contém código do jogo e nunca é distribuído.
 | # | Pergunta | Quem responde | Fase |
 |---|---|---|---|
 | 1 | O build traduzido cabe e carrega como título? | Primeiro ELF | 2 |
-| 2 | O libco funciona sem mudança? | Teste de fibras | 2 |
-| 3 | A janela lean com espelhos monta em memória direta? | Teste de memória | 2 |
+| 2 | O libco funciona sem mudança? | Respondida: sim (2.4) | 2 |
+| 3 | A janela lean com espelhos monta em memória direta? | Respondida: sim (2.2) | 2 |
 | 4 | O SDL_GPU aceita este RADV e cria a swapchain? | Teste de SDL_GPU | 3 |
 | 5 | O Zen 2 sustenta 60 fps com 4 personagens? | Medida | 4 |
 | 6 | E com mods, sem JIT? | Medida | 5 |
 | 7 | E reexecutando frames no rollback? | Medida | 6 |
 | 8 | Como tratar suspender, retomar e botão PS? | Teste | 7 |
 
-As perguntas 2, 3 e 4 não dependem do jogo. Dá para respondê-las antes de haver um dump.
+A pergunta 4 não depende do jogo.
