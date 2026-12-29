@@ -287,7 +287,7 @@ Correção: usar o `compiler-rt` do repositório oficial do Arch (x86-64 básico
 ps5/tools/check-elf.sh <build>/link/llvm-pie.elf
 ```
 
-Passe o ELF ligado, com símbolos. O `eboot.elf` convertido não tem símbolos, então o script não reconhece o BLAKE3 e reprova.
+Passe o ELF ligado, com símbolos: no título do jogo é `WiiCompiled.title/link/title.elf`. O `eboot.elf` convertido não tem símbolos, então o script não reconhece o BLAKE3 e reprova.
 
 O script procura o prefixo EVEX (byte `62`), não o texto `%zmm`. Na biblioteca do CachyOS, `__negsf2`, `__fixsfdi` e outras usam EVEX só com registradores `%xmm`, e a busca por `%zmm` não as via. Teste: `ps5/tools/test-check-elf.sh`.
 
