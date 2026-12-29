@@ -170,6 +170,38 @@ Medido em 2026-12-29: 1190 variants traduzidas e 20 deixadas ao interpretador; 5
 
 Os três deram os mesmos hashes nas quatro colunas em 4983 retraces. O tempo é de uma rodada só de cada, sem limite de quadros, com o PC em uso. Sem mod no cartão, o build com a spec repetiu a MEM2 e o checksum do jogo do replay vanilla nas duas rodadas. A MEM1 foi igual numa e diferiu num único retrace na outra (9494, `scVsResult`), sem se repetir com dump.
 
+### Custo do rollback (tarefa 6.4)
+
+`ps5/tests/rollback_cost.py` gera o arquivo de controles do teste de esforço (`gerar <arquivo>`: porta 1 humana, semente 1, 1200 quadros) e resume o CSV (`resumir <trace.csv>...`, que lê também o `<trace.csv>.snapshots.csv`).
+
+- **Distância `d` são `d - 1` quadros refeitos mais o mostrado** (`stress_session.cpp`, `HandleRollback`): 7 avanços a distância 7. Um rollback de 7 quadros em rede seriam 8.
+- **Sem `NSMBW_DET_HASH` para medir tempo.** Ele faz o hash da MEM1 e da MEM2 a cada retrace, dentro do avanço: o quadro refeito passa de 1,3 para 7,0 ms neste PC. O `replay.sh` o liga por padrão; `NSMBW_DET_HASH=` (vazio) desliga. Os tempos de `game` da tabela do P+ acima saíram pelo `replay.sh`, com o hash ligado; não foram refeitos.
+- O relógio do roteiro anda a cada avanço, refeito ou não: o `EXIT` precisa de folga (a distância 7 são 4152 avanços).
+
+No PC, cada rodada é o `run` do P+ com `NSMBW_DET_HASH= BRAWL_JIT=0 BRAWL_ROLLBACK_INPUT=<arquivo> BRAWL_ROLLBACK_DISTANCE=<d> BRAWL_ROLLBACK_TRACE=<csv>` e o roteiro abaixo.
+
+**No PS5**, com o executável instalado (`PPSA99412`) e o P+ já em `/app0/userdata`:
+
+1. No PC: `ps5/tests/rollback_cost.py gerar controles.brpad` e envie para `/data/homebrew/PPSA99412/userdata/controles.brpad`.
+2. `/app0/env.txt` só com estas linhas (guarde o anterior), trocando `d7` e o `7` por cada distância (0, 4, 7), uma rodada por lançamento:
+
+```
+NSMBW_DETERMINISTIC=1
+BRAWL_UNTHROTTLED=1
+BRAWL_JIT=0
+BRAWL_ROLLBACK_INPUT=/app0/userdata/controles.brpad
+BRAWL_ROLLBACK_DISTANCE=7
+BRAWL_ROLLBACK_FRAMES=600
+BRAWL_ROLLBACK_TRACE=/app0/userdata/rb-d7.csv
+BRAWL_PAD_SCRIPT=0:IDLE:1000000;scStrap*120:A;scBoot*60:A;scSelctCharacter+200:SRIGHT:15;scSelctCharacter+240:A;scSelctCharacter+340:SLEFT:15;scSelctCharacter+360:SUP:32;scSelctCharacter+420:A;scSelctCharacter+540:START;scSelStage+120:A;scMelee+6000:EXIT
+```
+
+3. O título fecha sozinho no `EXIT`. Baixe `rb-d7.csv`, `rb-d7.csv.snapshots.csv` e `logs/emissary.log` antes da rodada seguinte.
+4. No `emissary.log`, confira: `env.txt: BRAWL_ROLLBACK_DISTANCE=7`; nenhum `env.txt: ... was ignored`; `[rollback] /app0/userdata/controles.brpad input, limit 1200`; `[rollback] N ranges, B bytes, distance 7` (no PC, com o P+: 125 e 59961524); `[rollback] COMPLETE frames=600 ... advances=4152 desyncs=0` (distância 4: 2385; 0: 600); `[snapshot] mode=dirty-delta`.
+5. `ps5/tests/rollback_cost.py resumir rb-d0.csv rb-d4.csv rb-d7.csv`. O número que decide é o p99 da linha `ATUALIZAÇÃO`.
+
+Se não houver `COMPLETE` e o log chegar ao `EXIT`, o roteiro acabou antes: aumente o `scMelee+6000`.
+
 ## 5. Build para PS5
 
 ### Revisões usadas

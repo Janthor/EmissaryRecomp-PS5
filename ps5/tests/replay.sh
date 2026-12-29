@@ -5,7 +5,8 @@
 # Ambiente opcional: REPLAY_EXTRA (itens a mais no BRAWL_PAD_SCRIPT), REPLAY_SCRIPT (roteiro inteiro),
 # NSMBW_DET_HASH_SKIP, NSMBW_DET_DUMP (retraces), REPLAY_LIMIT (segundos, padrão 300),
 # REPLAY_USERDATA (conteúdo copiado para UserData antes da rodada; mod: SD/<nome>, e Cache/ com o cartão já
-# montado, porque a data de criação gravada ao montar o cartão chega à memória do jogo e muda o checksum).
+# montado, porque a data de criação gravada ao montar o cartão chega à memória do jogo e muda o checksum),
+# NSMBW_DET_HASH (vazio desliga os hashes, que custam ~5 ms por retrace: obrigatório para medir tempo).
 set -eu
 [ $# -eq 3 ] || { echo "uso: $0 <executável> <disco> <saida.hashes>" >&2; exit 2; }
 exe=$(realpath "$1"); disc=$(realpath "$2"); out=$(realpath -m "$3")
@@ -75,11 +76,12 @@ status=0
 env -u VK_DRIVER_FILES -u VK_LOADER_LAYERS_ENABLE -u VK_ADD_LAYER_PATH \
     AURORA_HIDDEN_WINDOW=1 WIICOMPILED_NO_POPUP=1 NSMBW_INPUT_SCRIPT= \
     SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0000/0x0001 SDL_JOYSTICK_HIDAPI=0 \
-    NSMBW_DETERMINISTIC=1 NSMBW_DET_HASH="$out:1" \
+    NSMBW_DETERMINISTIC=1 NSMBW_DET_HASH="${NSMBW_DET_HASH-$out:1}" \
     NSMBW_DET_HASH_SKIP="${NSMBW_DET_HASH_SKIP-804951c0-80495240}" BRAWL_PAD_SCRIPT="$script" \
     MKW_EXIT_AFTER_SECONDS="${REPLAY_LIMIT:-300}" \
     ./WiiCompiled > "${out%.*}.log" 2>&1 || status=$?
 rm -f "$work/WiiCompiled"
 # 0: o roteiro chegou ao EXIT. 3: estourou o limite de tempo.
-echo "exit=$status linhas=$(wc -l < "$out") script=$script"
+[ -e "$out" ] && linhas=$(wc -l < "$out") || linhas=0
+echo "exit=$status linhas=$linhas script=$script"
 exit $status
