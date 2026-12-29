@@ -10,7 +10,8 @@
 #
 #   ps5/tools/radv-vrr.sh ../ref/PS5_Vulkan/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a
 #
-# The driver's build id, and with it the shader cache, stays the same.
+# The driver's build id, and with it the shader cache, stays the same. build-game.sh and
+# tests/gpu_triangle.sh link their titles with such a copy.
 #
 #   PS5_VULKAN_DIR   PS5_Vulkan, set up by setup.sh (default ../ref/PS5_Vulkan)
 #

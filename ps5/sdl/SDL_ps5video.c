@@ -14,7 +14,9 @@
  *
  * SDL_PS5_DISPLAY=WIDTHxHEIGHT[@HZ] in the environment sets the size (default
  * 1920x1080) and, with HZ above 60, asks for 119.88 Hz. That takes a title whose
- * param.json declares it, and a screen and console output that offer it.
+ * param.json declares it, and a screen and console output that offer it. A size
+ * or rate that is not offered gets the nearest there is, and SDL's display then
+ * says what was taken.
  *
  * SPDX-License-Identifier: Zlib
  */
@@ -75,6 +77,7 @@ static bool PS5_Vulkan_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window,
     VkDisplaySurfaceCreateInfoKHR info;
     uint32_t count = 1, best = 0, refresh = 0;
     VkResult result;
+    uint32_t width, height;
 
     if (!vkEnumeratePhysicalDevices || !vkGetPhysicalDeviceDisplayPropertiesKHR || !vkGetDisplayModePropertiesKHR ||
         !vkCreateDisplayPlaneSurfaceKHR) {
@@ -108,18 +111,28 @@ static bool PS5_Vulkan_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window,
     /* The fastest mode of this size up to what was asked: 59.94 unless SDL_PS5_DISPLAY asked for more */
     const uint32_t limit = size->refresh_rate > 60.0f ? 120000 : 60000;
     for (uint32_t i = 0; i < count; i++) {
-        const VkDisplayModeParametersKHR *mode = &modes[i].parameters;
-        SDL_LogInfo(SDL_LOG_CATEGORY_VIDEO, "ps5: mode offered %ux%u at %u mHz", mode->visibleRegion.width,
-                    mode->visibleRegion.height, mode->refreshRate);
-        if (mode->visibleRegion.width == (uint32_t)size->w && mode->visibleRegion.height == (uint32_t)size->h &&
-            mode->refreshRate <= limit && mode->refreshRate > refresh) {
-            best = i;
-            refresh = mode->refreshRate;
+        SDL_LogInfo(SDL_LOG_CATEGORY_VIDEO, "ps5: mode offered %ux%u at %u mHz",
+                    modes[i].parameters.visibleRegion.width, modes[i].parameters.visibleRegion.height,
+                    modes[i].parameters.refreshRate);
+    }
+    /* A size that is not offered must not keep the title from opening: 1920x1080 then */
+    for (width = (uint32_t)size->w, height = (uint32_t)size->h;; width = 1920, height = 1080) {
+        for (uint32_t i = 0; i < count; i++) {
+            const VkDisplayModeParametersKHR *mode = &modes[i].parameters;
+            if (mode->visibleRegion.width == width && mode->visibleRegion.height == height &&
+                mode->refreshRate <= limit && mode->refreshRate > refresh) {
+                best = i;
+                refresh = mode->refreshRate;
+            }
         }
+        if (refresh || (width == 1920 && height == 1080)) {
+            break;
+        }
+        SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "ps5: no %ux%u mode offered: taking 1920x1080", width, height);
     }
     if (!refresh) {
         SDL_free(modes);
-        return SDL_SetError("VK_KHR_display has no %dx%d mode up to %u mHz", size->w, size->h, limit);
+        return SDL_SetError("VK_KHR_display has no %ux%u mode up to %u mHz", width, height, limit);
     }
 
     SDL_zero(info);
@@ -136,6 +149,21 @@ static bool PS5_Vulkan_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window,
     }
     SDL_LogInfo(SDL_LOG_CATEGORY_VIDEO, "ps5: surface mode %ux%u at %u mHz (asked up to %u mHz)",
                 info.imageExtent.width, info.imageExtent.height, refresh, limit);
+
+    /* SDL's display still says what was asked: aurora takes the swapchain's size from the window and
+     * paces inserted frames by the display's refresh */
+    if (info.imageExtent.width != (uint32_t)size->w || info.imageExtent.height != (uint32_t)size->h ||
+        SDL_fabsf(size->refresh_rate - refresh / 1000.0f) > 0.5f) {
+        SDL_VideoDisplay *screen = SDL_GetVideoDisplayForWindow(window);
+        const int w = (int)info.imageExtent.width, h = (int)info.imageExtent.height;
+        screen->desktop_mode.w = w;
+        screen->desktop_mode.h = h;
+        screen->desktop_mode.refresh_rate = refresh / 1000.0f;
+        screen->desktop_mode.refresh_rate_numerator = (int)refresh;
+        screen->desktop_mode.refresh_rate_denominator = 1000;
+        SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, w, h);
+        SDL_SendDisplayEvent(screen, SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED, w, h);
+    }
     return true;
 }
 
@@ -166,8 +194,7 @@ static bool PS5_VideoInit(SDL_VideoDevice *_this)
     mode.format = SDL_PIXELFORMAT_XRGB8888;
     mode.w = w;
     mode.h = h;
-    /* shortcut: says 119.88 even if the console then offers only 59.94; the "surface mode" log line
-     * has the truth. Report the mode taken when something paces itself by this */
+    /* What was asked, until the surface takes a mode and says which */
     mode.refresh_rate = hz > 60 ? 119.88f : 59.94f;
     return SDL_AddBasicVideoDisplay(&mode) != 0;
 }

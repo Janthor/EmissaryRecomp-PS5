@@ -44,18 +44,21 @@ inline Settings Parse(const toml::value& document) {
 }
 
 // The runtime's parsed Config.toml does not keep keys it does not know, so the file is read again here.
-inline Settings Load() {
+template <class T>
+T LoadFromConfig(T (*parse)(const toml::value&)) {
     std::ifstream file(RuntimeConfigFile::ResolveConfigPath(), std::ios::binary);
     std::string text(std::istreambuf_iterator<char>(file), {});
     RuntimeConfigFile::RemoveNulBytes(text);
     if (text.starts_with("\xEF\xBB\xBF")) text.erase(0, 3);
     std::istringstream input(text);
     try {
-        return Parse(toml::parse(input, "Config.toml"));
+        return parse(toml::parse(input, "Config.toml"));
     } catch (const std::exception&) {
         return {};  // the runtime has said what is wrong with the file
     }
 }
+
+inline Settings Load() { return LoadFromConfig(Parse); }
 
 // Aurora counts L or R past this much of the axis. The top setting is aurora's own 31150.
 inline uint16_t PressThreshold(int percent) {

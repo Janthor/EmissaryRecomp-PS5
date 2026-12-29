@@ -58,6 +58,7 @@
 #endif
 #if defined(MKW_PLATFORM_PS5)
 #include <SDL3/SDL_hints.h>
+#include "ps5_video_settings.h"
 #endif
 #if defined(__SWITCH__)
 #include <SDL3/SDL_hints.h>
@@ -1809,6 +1810,8 @@ int RuntimeMain(int argc, char** argv) {
         // starts when named.
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5");
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+        // The screen's size and rate, chosen in the menu, for that driver; a line in env.txt wins
+        setenv("SDL_PS5_DISPLAY", Ps5Video::DisplayMode(Ps5Video::Load()).c_str(), 0);
 #endif
 #if defined(__ANDROID__)
         // Graphics debugging on a phone without a rebuild: `adb shell setprop debug.nsmbw.gfx
