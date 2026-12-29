@@ -16,8 +16,8 @@ void Ps5ScreenRows(std::vector<MenuRow>& rows) {
     const int size = static_cast<int>(std::find(Ps5Video::kHeights.begin(), Ps5Video::kHeights.end(), s.height) -
                                       Ps5Video::kHeights.begin());
     rows.push_back({"Output resolution", s.height == 2160 ? "4K" : std::to_string(s.height) + "P",
-                    "The picture sent to the console. VRR works with the console set to 1080p, which scales a larger "
-                    "one down. Takes effect after you close the game and open it again.",
+                    "The picture sent to the console, which scales it to its own video output. Higher than that output "
+                    "gains nothing. Takes effect after you close the game and open it again.",
                     [size](int step) {
                         s.height = Ps5Video::kHeights[static_cast<size_t>(
                             Cycle(size, step, static_cast<int>(Ps5Video::kHeights.size())))];
