@@ -19,7 +19,7 @@ extern "C" {
 #define PS5_PERIOD_11988_NS UINT64_C(8341667)
 
 /* 1 and the period and the latest vblank (CLOCK_MONOTONIC, as std::chrono::steady_clock), or 0: no flip yet,
- * too few vblanks, or a period that is neither of the two above (a display following the frames, say). */
+ * too few vblanks, a period that is neither of the two above, or a display that follows the frames (VRR). */
 int ps5_vblank_read(uint64_t *period_ns, uint64_t *vblank_ns);
 
 /* Right before each present: when its frame was ready, 0 for a picture that is not a game frame's own.
@@ -32,7 +32,7 @@ struct ps5_flip_stats {
    uint32_t stamped;     /* of those, timed by the flip status's own counter (the rest: by the vblank wake) */
    uint64_t total_ns;    /* ready to screen, summed */
    uint64_t max_ns;
-   uint64_t period_ns;   /* 0: ps5_vblank_read fails */
+   uint64_t period_ns;   /* the vblank's, VRR's too; 0: not measured */
 };
 void ps5_flip_take(struct ps5_flip_stats *stats);
 

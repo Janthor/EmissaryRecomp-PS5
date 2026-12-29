@@ -41,6 +41,10 @@ port=$out/port
 mkdir -p "$port"
 rsync -rpc --delete "$root/ps5" "$port/"
 
+# RADV with the port's VideoOut fix, or no title: the link takes it from RADV_ARCHIVE
+export RADV_ARCHIVE=$out/radv/libvulkan_radeon.ps5.a
+PS5_VULKAN_DIR=$vulkan PS5_PAYLOAD_SDK=$sdk bash "$root/ps5/tools/radv-vrr.sh" "$RADV_ARCHIVE"
+
 console=$out/console.o
 sh "$port/ps5/tools/cc-init-array.sh" "$sdk/bin/prospero-clang" -O2 -g1 -c "$port/ps5/src/console.c" -o "$console"
 # The staged tree of the translation, which has generated/ beside runtime/
@@ -51,6 +55,8 @@ cmake -G Ninja -S "$out/translate/source/wiicompiled/runtime" -B "$out/native" \
     -DPS5_SCE_SYS="$port/ps5/sce_sys" \
     -DCMAKE_BUILD_TYPE=Release -DMKW_TRANSLATED_COMPILE_JOBS="$jobs" \
     -DMKW_BUILD_PRODUCTS=ON -DBRAWL_ONLINE_ROOT=
+# Ninja sees neither RADV's archive nor what link-title.sh compiles: link again each time
+rm -f "$out/native/WiiCompiled"
 # expansion_gate.py (a report after the link) starts one objdump per CPU unless told otherwise
 MKW_GATE_JOBS=$jobs ninja -C "$out/native" -j "$jobs" WiiCompiled
 

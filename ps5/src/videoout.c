@@ -6,6 +6,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include <pthread.h>
+#include <stdio.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -29,6 +30,9 @@ static struct {
    uint64_t ready_ns;                       /* 0: nothing to time */
 } flips[SLOTS];                             /* submitted, by argument % SLOTS */
 static int64_t last_argument;               /* the latest submitted */
+/* The output has been seen refreshing at 119.88 Hz; the display follows the frames (VRR) */
+static int output_fast, follows_frames;
+#define REST_WAITS 5
 /* The standing queue. A drop that is not followed by CLEAN flips did not help: the next one then has to wait
  * twice as long, up to DROP_WAIT_MAX. */
 #define DROP_WAIT 6
@@ -77,6 +81,39 @@ count_queued(int queued)
    if (drop.unproven && drop.wait < DROP_WAIT_MAX)
       drop.wait *= 2;
    drop.unproven = 1;
+}
+
+/* A measured period, against one of the two */
+static int
+within_2_percent(uint64_t period, uint64_t nominal)
+{
+   return period >= nominal - nominal / 50 && period <= nominal + nominal / 50;
+}
+
+/* The display's period with nothing flipped yet, the median of a few vblank intervals. A VRR display then
+ * refreshes at a rate of its own, neither of the output's two: from then on it follows the frames, so its
+ * vblanks say when we flipped and not when it will refresh, and no clock is locked to them. */
+static void
+look_before_first_flip(int handle)
+{
+   uint64_t intervals[REST_WAITS], last;
+   if (sceVideoOutWaitVblank(handle) != 0)
+      return;
+   last = monotonic_ns();
+   for (unsigned i = 0; i < REST_WAITS; i++) {
+      if (sceVideoOutWaitVblank(handle) != 0)
+         return;
+      const uint64_t now = monotonic_ns();
+      ps5_sorted_add(intervals, i, now - last);
+      last = now;
+   }
+   const uint64_t period = intervals[REST_WAITS / 2];
+   pthread_mutex_lock(&lock);
+   output_fast = within_2_percent(period, PS5_PERIOD_11988_NS);
+   follows_frames = !output_fast && !within_2_percent(period, PS5_PERIOD_5994_NS);
+   pthread_mutex_unlock(&lock);
+   printf("ps5: vblank %.3f ms before the first flip%s\n", period / 1e6,
+          follows_frames ? ": a VRR display, the game's clock stays at 59.94 Hz" : "");
 }
 
 /* A vblank woke us at now */
@@ -144,9 +181,11 @@ start_vblank_thread(int handle)
 int
 __wrap_sceVideoOutSubmitFlip(int32_t handle, int32_t buffer_index, uint32_t mode, int64_t argument)
 {
-   pthread_mutex_lock(&lock);
    /* Here and not at sceVideoOutOpen: the driver has finished choosing the output's mode by now, and
-    * measures it with vblank waits of its own */
+    * measures it with vblank waits of its own. Only the driver's flip thread comes here. */
+   if (video_handle < 0)
+      look_before_first_flip(handle);
+   pthread_mutex_lock(&lock);
    if (video_handle < 0)
       start_vblank_thread(handle);
    uint64_t ready_ns = 0;
@@ -156,12 +195,16 @@ __wrap_sceVideoOutSubmitFlip(int32_t handle, int32_t buffer_index, uint32_t mode
       ready_count--;
    }
    /* Seen here and not at the present: with the GPU taking over half a refresh, a present finds the flip before
-    * it still to show and yet its own flip, submitted later, does not */
-   if (ready_ns) {
-      uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS] = {0};
-      const int64_t shown = shown_argument(status);
-      count_queued(shown >= 0 && shown < last_argument);
-   }
+    * it still to show and yet its own flip, submitted later, does not. Only game frames count, but any flip that
+    * finds nothing waiting shows that no queue stands: at 119.88 Hz an inserted frame slower than the game's
+    * own makes the game's next flip wait, and no other. */
+   uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS] = {0};
+   const int64_t shown = shown_argument(status);
+   const int queued = shown >= 0 && shown < last_argument;
+   if (ready_ns)
+      count_queued(queued);
+   else if (!queued)
+      drop.queued = 0;
    last_argument = argument;
    flips[argument % SLOTS].argument = argument;
    flips[argument % SLOTS].ready_ns = ready_ns;
@@ -183,21 +226,39 @@ ps5_present(uint64_t ready_ns)
    return due;
 }
 
-int
-ps5_vblank_read(uint64_t *period_ns, uint64_t *vblank_ns)
+/* The vblank measured now, whether or not the display follows the frames */
+static int
+measured_vblank(uint64_t *period_ns, uint64_t *vblank_ns)
 {
    pthread_mutex_lock(&lock);
-   int known = ps5_vblank_estimate(&vblanks, period_ns, vblank_ns);
+   const int known = ps5_vblank_estimate(&vblanks, period_ns, vblank_ns);
+   if (known) {
+      /* A VRR display that was not caught at rest: a 119.88 Hz output never slows to 59.94 Hz by itself */
+      if (within_2_percent(*period_ns, PS5_PERIOD_11988_NS))
+         output_fast = 1;
+      else if (output_fast && !follows_frames) {
+         follows_frames = 1;
+         printf("ps5: vblank %.3f ms on a 119.88 Hz output: a VRR display, the game's clock stays at 59.94 Hz\n",
+                *period_ns / 1e6);
+      }
+   }
    pthread_mutex_unlock(&lock);
    /* The waits stopped coming */
    return known && monotonic_ns() - *vblank_ns < 500000000u;
+}
+
+int
+ps5_vblank_read(uint64_t *period_ns, uint64_t *vblank_ns)
+{
+   const int measured = measured_vblank(period_ns, vblank_ns);
+   return measured && !follows_frames;
 }
 
 void
 ps5_flip_take(struct ps5_flip_stats *out)
 {
    uint64_t period = 0, at = 0;
-   if (!ps5_vblank_read(&period, &at))
+   if (!measured_vblank(&period, &at))
       period = 0;
    pthread_mutex_lock(&lock);
    *out = stats;

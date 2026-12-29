@@ -1,5 +1,5 @@
 /* src/videoout.c and include/ps5_present.h on the PC, with the console's VideoOut faked: the vblank's
- * phase, the refused periods, the queue of flips and their timing.
+ * phase, the refused periods, a VRR display, the queue of flips at 59.94 and 119.88 Hz and their timing.
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,7 +9,20 @@
 
 static uint64_t shown[PS5_VIDEO_OUT_FLIP_STATUS_WORDS];
 
-int sceVideoOutWaitVblank(int32_t handle) { (void)handle; pause(); return 0; }
+static long vblank_wait_ns; /* what a wait takes; 0: for ever */
+static uint64_t monotonic_ns(void);
+int sceVideoOutWaitVblank(int32_t handle)
+{
+   (void)handle;
+   if (!vblank_wait_ns)
+      pause();
+   static uint64_t next; /* spun to, on a fixed grid: a sleep's lateness would move the measure */
+   const uint64_t now = monotonic_ns();
+   next = (next + (uint64_t)vblank_wait_ns > now ? next : now) + (uint64_t)vblank_wait_ns;
+   while (monotonic_ns() < next) {
+   }
+   return 0;
+}
 int sceVideoOutGetFlipStatus(int32_t handle, uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS])
 {
    (void)handle;
@@ -76,6 +89,98 @@ static int run(int frames, uint64_t gpu, int behind_by, int stuck, int *behind)
       queue[sim_argument % 8].at = last_at;
    }
    return drops;
+}
+
+/* The same at 119.88 Hz: a game frame every other refresh, presented mid-interval, and with `inserted` a second
+ * picture a refresh later, as at Frame rate 120. Each flip is submitted its GPU time after its present (0 ns: 2 to 8
+ * ms, drawn anew for each) and after the flip before it. */
+#define H PS5_PERIOD_11988_NS
+static int run_high(int frames, int inserted, uint64_t gpu_game, uint64_t gpu_inserted, int behind_by, int *behind)
+{
+   sim_now = (sim_now / H + 100) * H;
+   uint64_t last_at = sim_now, submitted = sim_now;
+   uint32_t random = 1;
+   memset(queue, 0, sizeof queue);
+   shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT] = sim_argument;
+   for (int i = 0; i < behind_by; i++) {
+      __wrap_sceVideoOutSubmitFlip(1, 0, PS5_VIDEO_OUT_FLIP_VSYNC, ++sim_argument);
+      last_at += H;
+      queue[sim_argument % 8].argument = sim_argument;
+      queue[sim_argument % 8].at = last_at;
+   }
+   int drops = 0, skip = 0;
+   *behind = 0;
+   for (int i = 0; i < 2 * frames; i++) {
+      const int game = i % 2 == 0;
+      if (!game && !inserted)
+         continue;
+      if (game && skip) {
+         skip = 0;
+         drops++;
+         continue;
+      }
+      const uint64_t present = sim_now + (uint64_t)i * H + H / 2;
+      uint64_t gpu = game ? gpu_game : gpu_inserted;
+      if (!gpu) {
+         random = random * 1103515245u + 12345u;
+         gpu = 2000000 + (random >> 8) % 6000001;
+      }
+      submitted = present + gpu > submitted ? present + gpu : submitted;
+      if (ps5_present(game ? present : 0))
+         skip = 1;
+      show(submitted);
+      if (i >= 2 * frames - 120 && (int64_t)shown[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT] < sim_argument)
+         ++*behind;
+      __wrap_sceVideoOutSubmitFlip(1, 0, PS5_VIDEO_OUT_FLIP_VSYNC, ++sim_argument);
+      const uint64_t next = (submitted / H + 1) * H;
+      last_at = next > last_at + H ? next : last_at + H;
+      queue[sim_argument % 8].argument = sim_argument;
+      queue[sim_argument % 8].at = last_at;
+   }
+   sim_now += 2 * (uint64_t)frames * H;
+   return drops;
+}
+
+/* 64 vblanks `period` apart up to now, as the thread would have added them */
+static void wakes(uint64_t period)
+{
+   const uint64_t now = monotonic_ns();
+   for (int i = 63; i >= 0; i--)
+      ps5_vblank_add(&vblanks, now - (uint64_t)i * period);
+}
+
+/* What the clock is given: nothing to lock to on a VRR display, caught at rest before the first flip or, on a
+ * 119.88 Hz output, by its vblank slowing to 59.94 Hz afterwards */
+static void vrr(void)
+{
+   uint64_t period = 0, at = 0;
+   const struct {
+      long rest_ns;    /* before the first flip */
+      uint64_t then;   /* the vblank's period afterwards */
+      int locked;
+   } cases[] = {
+      {8341667, PS5_PERIOD_11988_NS, 1},   /* 119.88 Hz, no VRR */
+      {16683333, PS5_PERIOD_5994_NS, 1},   /* 59.94 Hz, no VRR */
+      {20873000, PS5_PERIOD_5994_NS, 0},   /* VRR at rest, the game at 60: its own pace, not the display's */
+      {13888000, PS5_PERIOD_11988_NS, 0},  /* VRR, the game at 120 */
+      {20873000, PS5_PERIOD_11988_NS, 0},
+      {8341667, PS5_PERIOD_5994_NS, 0},    /* VRR not caught at rest: a 119.88 Hz output slowed */
+   };
+   for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+      output_fast = follows_frames = 0;
+      vblanks.count = 0;
+      vblank_wait_ns = cases[i].rest_ns;
+      look_before_first_flip(1);
+      wakes(cases[i].then);
+      CHECK(ps5_vblank_read(&period, &at) == cases[i].locked);
+      /* the flip report still says what the display does */
+      struct ps5_flip_stats taken;
+      ps5_flip_take(&taken);
+      CHECK(taken.period_ns == cases[i].then);
+   }
+   vblank_wait_ns = 0;
+   output_fast = follows_frames = 0;
+   vblanks.count = 0;
 }
 
 /* 64 wakes of a display of `period`, the latest at `end`, each late by up to 300 us, one of them by 5 ms */
@@ -154,6 +259,19 @@ int main(void)
    /* One that drops do not cure: they get rarer, not one in seven for ever */
    const int drops = run(3600, 2000000, 0, 1, &behind);
    CHECK(drops > 0 && drops <= 10);
+
+   /* At 119.88 Hz a flip pending at a submit is no queue when others find none: no drop in steady state, at 60 or
+    * 120 pictures a second, whatever each takes on the GPU */
+   for (int inserted = 0; inserted <= 1; inserted++) {
+      for (uint64_t game = 2000000; game <= 8000000; game += 1000000)
+         for (uint64_t other = 2000000; other <= 8000000; other += 1000000)
+            CHECK(run_high(300, inserted, game, other, 0, &behind) == 0);
+      CHECK(run_high(3600, inserted, 0, 0, 0, &behind) == 0);
+   }
+   /* A real queue of 120 pictures a second still goes with one drop */
+   CHECK(run_high(300, 1, 2000000, 2000000, 1, &behind) == 1 && behind == 0);
+
+   vrr();
    puts("present_test: ok");
    return 0;
 }

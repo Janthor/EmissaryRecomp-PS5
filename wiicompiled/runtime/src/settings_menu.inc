@@ -156,7 +156,9 @@ void GraphicsRows(std::vector<MenuRow>& rows) {
                             RuntimeConfigFile::SetFrameInterpolationMode(g_framePredict ? "predict" : "interpolate");
                         }});
     }
-#if !defined(MKW_PLATFORM_PS5)  // the console's driver only has FIFO
+#if defined(MKW_PLATFORM_PS5)
+    Ps5ScreenRows(rows);  // in place of V-Sync: the console's driver only has FIFO
+#else
     VSyncRow(rows);
 #endif
     const DisplaySettings::Settings display = DisplaySettings::Latest();

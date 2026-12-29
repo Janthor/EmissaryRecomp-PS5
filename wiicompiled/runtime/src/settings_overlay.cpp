@@ -38,6 +38,7 @@ extern "C" uint8_t* aurora_load_png_rgba(const char* path, uint32_t* width, uint
 #include "brawl_online_core.h"
 #if defined(MKW_PLATFORM_PS5)
 #include "ps5_pad_settings.h"
+#include "ps5_video_settings.h"
 #endif
 
 #include <imgui.h>

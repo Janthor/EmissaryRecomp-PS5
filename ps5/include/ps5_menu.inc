@@ -10,6 +10,34 @@ Ps5Pad::Settings& Ps5Settings() {
 
 void Ps5Save(const char* key, int value) { RuntimeConfigFile::WriteSetting("controller", key, std::to_string(value)); }
 
+// The Graphics tab's rows for the screen, which the video driver opens once a run.
+void Ps5ScreenRows(std::vector<MenuRow>& rows) {
+    static Ps5Video::Settings s = Ps5Video::Load();
+    const int size = static_cast<int>(std::find(Ps5Video::kHeights.begin(), Ps5Video::kHeights.end(), s.height) -
+                                      Ps5Video::kHeights.begin());
+    rows.push_back({"Output resolution", s.height == 2160 ? "4K" : std::to_string(s.height) + "P",
+                    "The picture sent to the console, which scales it to its own video output. Higher than that output "
+                    "gains nothing. Takes effect after you close the game and open it again.",
+                    [size](int step) {
+                        s.height = Ps5Video::kHeights[static_cast<size_t>(
+                            Cycle(size, step, static_cast<int>(Ps5Video::kHeights.size())))];
+                        RuntimeConfigFile::WriteSetting("video", "output_height", std::to_string(s.height));
+                    }});
+    rows.push_back({"Screen", std::to_string(s.hz) + " HZ",
+                    "The screen's refresh rate. 120 Hz needs a screen and console settings that take it. Takes effect "
+                    "after you close the game and open it again.",
+                    [](int) {
+                        s.hz = s.hz == 120 ? 60 : 120;
+                        RuntimeConfigFile::WriteSetting("video", "output_refresh_hz", std::to_string(s.hz));
+                    }});
+}
+
+// Whether the mode the console gave the game is a 60 Hz one (the driver puts it in SDL's display).
+bool Ps5ScreenAt60Hz() {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
+    return mode != nullptr && mode->refresh_rate < 90.0f;
+}
+
 // Each frame: the stick dead zone and the L / R press point on every port (aurora keeps them per controller and may
 // load its own again), and the trigger effect on a controller that has not had it: a new or reconnected one, or
 // after a change in the menu.
@@ -81,7 +109,9 @@ bool Ps5ConfirmIsCircle() {
 void Ps5Texts(std::vector<MenuRow>& rows) {
     const std::string confirm = Ps5ConfirmIsCircle() ? "Circle" : "Cross";
     for (MenuRow& row : rows) {
-        if (row.label == "Mute") {
+        if (row.label == "Frame rate" && Ps5ScreenAt60Hz()) {
+            row.hint = "The screen is at 60 Hz: frames above 60 do not show. The game itself runs at 60.";
+        } else if (row.label == "Mute") {
             row.hint = "Silences the game.";
         } else if (row.label == "Aspect ratio" && row.hint.rfind("Switching", 0) == 0) {
             row.hint = "Switching between 4:3 and widescreen takes effect after you close the game and open it again.";

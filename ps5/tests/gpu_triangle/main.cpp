@@ -7,6 +7,11 @@
 // there is no tone, it lasts 90 s or until Options, and it is for choosing the trigger effect: Cross
 // takes the next one, the pad says which with as many short rumbles, and L2 and R2 are logged.
 //
+// The screen's mode is the video driver's (ps5/sdl): a line SDL_PS5_DISPLAY=2560x1440@120 in env.txt,
+// say. GPU_TRIANGLE_SECONDS=N there makes the run longer, and GPU_TRIANGLE_FPS=N presents at most N frames a
+// second (below the screen's rate, a VRR display's vblank follows: 11.1 ms at 90 on 120 Hz). On the console it also logs the vblank's
+// period, before the first flip and each second, and the flips shown each second.
+//
 //   gpu_triangle [SECONDS]
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -15,6 +20,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#if defined(__PROSPERO__)
+#include <ps5platform/videoout.h>
+#endif
 
 namespace {
 
@@ -77,13 +85,66 @@ bool pixel_is(SDL_Surface* frame, int x, int y, int red, int green, int blue) {
     return ok;
 }
 
+#if defined(__PROSPERO__)
+int video_handle = -1;  // RADV's, taken by __wrap_sceVideoOutOpen below
+SDL_AtomicInt timing_done;
+
+// Times COUNT vblanks, at most 256, and logs their median, shortest and longest; false when a wait fails
+bool log_vblanks(const char* when, int count) {
+    Uint64 intervals[256];
+    if (sceVideoOutWaitVblank(video_handle) != 0) return false;
+    Uint64 last = SDL_GetTicksNS();
+    for (int i = 0; i < count; ++i) {
+        if (sceVideoOutWaitVblank(video_handle) != 0) return false;
+        const Uint64 now = SDL_GetTicksNS();
+        intervals[i] = now - last;
+        last = now;
+    }
+    SDL_qsort(intervals, count, sizeof intervals[0], [](const void* a, const void* b) {
+        const Uint64 x = *static_cast<const Uint64*>(a), y = *static_cast<const Uint64*>(b);
+        return x < y ? -1 : x > y ? 1 : 0;
+    });
+    std::printf("gpu_triangle: vblank %s: median %.3f ms, min %.3f, max %.3f (%d)\n", when,
+                intervals[count / 2] / 1e6, intervals[0] / 1e6, intervals[count - 1] / 1e6, count);
+    return true;
+}
+
+// Each 120 vblanks: their period, and the flips the display showed meanwhile
+int SDLCALL timing(void*) {
+    uint64_t status[PS5_VIDEO_OUT_FLIP_STATUS_WORDS] = {0};
+    sceVideoOutGetFlipStatus(video_handle, status);
+    Uint64 since = SDL_GetTicksNS();
+    int64_t shown = static_cast<int64_t>(status[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT]);
+    while (!SDL_GetAtomicInt(&timing_done) && log_vblanks("during the run", 120)) {
+        if (sceVideoOutGetFlipStatus(video_handle, status) != 0) break;
+        const Uint64 now = SDL_GetTicksNS();
+        const int64_t latest = static_cast<int64_t>(status[PS5_VIDEO_OUT_FLIP_STATUS_SHOWN_ARGUMENT]);
+        std::printf("gpu_triangle: shown %.2f fps\n", (latest - shown) * 1e9 / (now - since));
+        since = now;
+        shown = latest;
+    }
+    return 0;
+}
+#endif
+
 }  // namespace
+
+#if defined(__PROSPERO__)
+extern "C" int __real_sceVideoOutOpen(int32_t user, int32_t bus, int32_t index, const void* parameter);
+extern "C" int __wrap_sceVideoOutOpen(int32_t user, int32_t bus, int32_t index, const void* parameter) {
+    video_handle = __real_sceVideoOutOpen(user, bus, index, parameter);
+    std::printf("gpu_triangle: sceVideoOutOpen returned 0x%08x\n", static_cast<unsigned>(video_handle));
+    return video_handle;
+}
+#endif
 
 int main(int argc, char** argv) {
     // Anything but a positive number, as a launcher's own arguments would be, keeps the default
     const int asked = argc > 1 ? std::atoi(argv[1]) : 0;
     const bool triggers = std::getenv("GPU_TRIANGLE_TRIGGERS") != nullptr;
-    const int seconds = asked > 0 ? asked : triggers ? 90 : 15;
+    const char* const length = std::getenv("GPU_TRIANGLE_SECONDS");
+    const int wanted = asked > 0 ? asked : length ? std::atoi(length) : 0;
+    const int seconds = wanted > 0 ? wanted : triggers ? 90 : 15;
     SDL_SetLogPriorities(SDL_LOG_PRIORITY_INFO);
 #if defined(__PROSPERO__)
     CHECK(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "ps5"));
@@ -165,11 +226,20 @@ int main(int argc, char** argv) {
     Uint32 phase = 0;
     int stick_min = 0, stick_max = 0;
 
+#if defined(__PROSPERO__)
+    // The claim made the surface, so VideoOut is open and in its mode, and nothing was flipped yet
+    log_vblanks("before the first flip", 30);
+    SDL_Thread* timer = nullptr;
+#endif
+
     const Uint64 start = SDL_GetTicksNS();
     Uint64 second_start = start, first_second_end = 0;
     Uint32 frames = 0, second_frames = 0, first_second_frames = 0, second = 0;
     Uint32 screen_width = 0, screen_height = 0;
     bool quit = false;
+    const char* const limit = std::getenv("GPU_TRIANGLE_FPS");
+    const Uint64 pace = limit && std::atoi(limit) > 0 ? SDL_NS_PER_SECOND / std::atoi(limit) : 0;
+    Uint64 next_frame = 0;
     while (!quit && SDL_GetTicksNS() - start < static_cast<Uint64>(seconds) * SDL_NS_PER_SECOND) {
         for (SDL_Event event; SDL_PollEvent(&event);) {
             quit |= event.type == SDL_EVENT_QUIT;
@@ -221,6 +291,12 @@ int main(int argc, char** argv) {
             SDL_PutAudioStreamData(tone, samples, sizeof samples);
         }
 
+        if (pace) {
+            const Uint64 now = SDL_GetTicksNS();
+            if (now < next_frame) SDL_DelayPrecise(next_frame - now);
+            else next_frame = now;  // late: no catching up
+            next_frame += pace;
+        }
         SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(device);
         CHECK(commands);
         SDL_GPUTexture* screen = nullptr;
@@ -256,6 +332,9 @@ int main(int argc, char** argv) {
         }
         CHECK(SDL_SubmitGPUCommandBuffer(commands));
         if (!screen) continue;
+#if defined(__PROSPERO__)
+        if (!timer) CHECK(timer = SDL_CreateThread(timing, "timing", nullptr));
+#endif
 
         ++frames;
         ++second_frames;
@@ -277,6 +356,10 @@ int main(int argc, char** argv) {
                         (SDL_GetTicksNS() - first_second_end));
     }
 
+#if defined(__PROSPERO__)
+    SDL_SetAtomicInt(&timing_done, 1);
+    SDL_WaitThread(timer, nullptr);
+#endif
     std::printf("gpu_triangle: left stick x from %d to %d\n", stick_min, stick_max);
     SDL_DestroyAudioStream(tone);
 
