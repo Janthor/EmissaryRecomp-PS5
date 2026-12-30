@@ -64,6 +64,7 @@ struct Session {
     unsigned mask = 0, cursor = 0, distance = 0, start = 240, limit = 600;
     unsigned udpPort=0, peerPort=0, localSlot=0, delayMs=0;
     uint64_t saves = 0, loads = 0, advances = 0, mismatches = 0, regionDifferences = 0;
+    AudioHleStats audioAtStart{};
     std::vector<Pads> input;
     Pads current{}, recordedCountdown{};
     bool hasRecordedCountdown=false;
@@ -871,6 +872,19 @@ bool LightLast() {
     static const bool on=Env("BRAWL_RESIM_LIGHT_LAST",0)!=0 && Env("BRAWL_RESIM_SKIP",1)!=0;
     return on;
 }
+// BRAWL_RESIM_HOLD_AUDIO (default 1 on PS5, 0 elsewhere): the audio clock waits for the replays, as under Brawl Online's
+// core (hle_stubs.h, Audio_HLE_SetRollbackWaits), but with a pause that outlasts the replay and is dropped when it ends:
+// no block is delivered in a replay and none is held from a shown frame. The core's one field per replay left blocks
+// that straddle its end to play in it.
+bool HoldAudio() {
+#if defined(MKW_PLATFORM_PS5)
+    static const bool on=Env("BRAWL_RESIM_HOLD_AUDIO",1)!=0;
+#else
+    static const bool on=Env("BRAWL_RESIM_HOLD_AUDIO",0)!=0;
+#endif
+    return on;
+}
+constexpr int64_t kEndlessPause=int64_t(1)<<62;
 bool hiddenAdvance=false;  // the current advance is a hidden replay (RunLoop)
 bool inAdvance=false;      // RunLoop is running an advance's gameProc
 
@@ -1006,6 +1020,7 @@ void RunLoop(CpuContext* ctx,GuestFunction gameProc) {
             session.handles[p]=gekko_add_actor(session.gekko,remote?GekkoRemotePlayer:GekkoLocalPlayer,remote?PeerAddress():nullptr);
         }
         session.active=true;
+        session.audioAtStart=Audio_HLE_Stats();
     }
     const CpuContext entry=*ctx;
     for(unsigned p=0;p<4;++p) if(session.cursor<session.limit && session.handles[p]>=0 && (!session.udpPort || p==session.localSlot)) {
@@ -1067,6 +1082,7 @@ void RunLoop(CpuContext* ctx,GuestFunction gameProc) {
             const auto pacingStart=DetClock::PacingNanoseconds();
             const auto advanceStart=std::chrono::steady_clock::now();
             DetClock::SetRollbackResimulating(session.resimulating);
+            if(session.resimulating && HoldAudio()) {Audio_HLE_SetRollbackWaits(true);Audio_HLE_AddRollbackPause(kEndlessPause);}
             hiddenAdvance=session.resimulating && advanceIndex+2<advanceCount;
             const bool lightLast=session.resimulating && advanceIndex+2==advanceCount && LightLast();
             const bool light=(hiddenAdvance && HideLevel()==2) || lightLast;  // models not drawn (see Light draws)
@@ -1094,6 +1110,7 @@ void RunLoop(CpuContext* ctx,GuestFunction gameProc) {
             PageHashRecord(e.data.adv.frame,resaveDiff.stateKind);
             ++advanceIndex;++session.advances;
             DetClock::SetRollbackResimulating(false);
+            Audio_HLE_SetRollbackWaits(false);  // drops the pause left (HoldAudio)
             VI_HLE_SetPresentSuppressed(false);
             hiddenAdvance=false;
             session.resimulating=false;
@@ -1124,6 +1141,11 @@ void RunLoop(CpuContext* ctx,GuestFunction gameProc) {
             session.fullSnapshots?"full":session.trackWrites?"dirty-delta":"scan-delta",(unsigned long long)session.snapshotDeltaSaves,
             (unsigned long long)(session.snapshotDeltaSaves?session.snapshotPayload/session.snapshotDeltaSaves:0),
             session.incremental.peakResident,(unsigned long long)session.snapshotSaveNs,(unsigned long long)session.snapshotLoadNs,session.verifySnapshots);
+        const auto audio=Audio_HLE_Stats();
+        std::fprintf(stderr,"[rollback] audio hold=%d played=%llu played_in_reruns=%llu held=%llu\n",HoldAudio(),
+            (unsigned long long)(audio.played-session.audioAtStart.played),
+            (unsigned long long)(audio.playedInReruns-session.audioAtStart.playedInReruns),
+            (unsigned long long)(audio.heldForReruns-session.audioAtStart.heldForReruns));
         if(session.snapshotMetrics){std::fclose(session.snapshotMetrics);session.snapshotMetrics=nullptr;}
         std::fclose(session.trace);session.trace=nullptr;session.finished=true;session.active=false;
         if(session.udpPort) {
