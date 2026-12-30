@@ -48,7 +48,7 @@ A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada 
 
 - [x] Inventário, Horizon, precedentes, toolchain, portão gráfico
 - [x] Arquitetura, regras, papéis, backlog
-- [ ] Fork público no GitHub (pessoa responsável pelo projeto)
+- [x] Fork público no GitHub, pedido da pessoa responsável em 2026-12-30: `github.com/Janthor/EmissaryRecomp-PS5`, com o histórico completo, a `ps5` como branch padrão, sem release. O remoto dele aqui é o `fork`; o `origin` é o projeto original. Atualizar o fork só quando ela pedir, e só a `ps5`
 - [x] Triângulo confirmado na TV (2026-12-28)
 
 ## Fase 1: base PC
