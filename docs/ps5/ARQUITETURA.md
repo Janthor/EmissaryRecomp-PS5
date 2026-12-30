@@ -104,7 +104,7 @@ O netplay exige que PS5 e PC calculem igual.
 
 ### 2.8 Mods com o JIT do runtime (provada)
 
-O JIT que o runtime já traz (`docs/jit-design.md`) roda no console, em memória direta RWX, e fica ligado por padrão; `BRAWL_JIT=0` volta ao interpretador. Não exige recompilar por mod. Medido no 14.42 em 2026-12-29, com o P+: 12% a menos no quadro refeito e os mesmos hashes do PC em 600 quadros. Em aberto: dois avanços muito lentos por luta (`planos/6.7-velocidade.md`, passo d4).
+O JIT que o runtime já traz (`docs/jit-design.md`) roda no console, em memória direta RWX, e fica ligado por padrão; `BRAWL_JIT=0` volta ao interpretador. Não exige recompilar por mod. Medido no 14.42 em 2026-12-29, com o P+: 12% a menos no quadro refeito e os mesmos hashes do PC em 600 quadros. A compilação tem um teto de 2000 µs por quadro mostrado (`BRAWL_JIT_BUDGET_US`; 0 desliga), porque sem ele um rollback podia compilar 196 blocos num quadro só: o pior quadro refeito caiu de 19,64 para 7,66 ms (`planos/6.7-velocidade.md`, passo d4).
 
 Se o console não der memória executável, o jogo segue no interpretador. As code variants (`-DCODE_VARIANTS`) continuam possíveis e estão suspensas (5.2). O alvo Switch força `HZS_VANILLA=1` (`horizon.c:990-994`) e não serve de precedente para mods: no PS5, mods são território novo.
 
@@ -152,5 +152,5 @@ O binário contém código do jogo e nunca é distribuído.
 | 4 | O SDL_GPU aceita este RADV e cria a swapchain? | Respondida: sim (2.1) | 3 |
 | 5 | O Zen 2 sustenta 60 fps com 4 personagens? | Medida | 4 |
 | 6 | E com mods, sem JIT? | Respondida para o P+ com 2 lutadores: sim, só com o interpretador (`planos/1.5-pplus.md`) | 5 |
-| 7 | E reexecutando frames no rollback? | Respondida: ainda não. Voltar 3 quadros no P+ levava 20,4 ms e leva 17,0 com a TLS nativa e o JIT, contra 16,7 disponíveis (`planos/6.7-velocidade.md`) | 6 |
+| 7 | E reexecutando frames no rollback? | Respondida: ainda não. Voltar 3 quadros no P+ levava 20,4 ms e leva 14,9 na mediana, com a TLS nativa, o JIT e o desenho mais leve dos refeitos, que ainda não é o padrão; o p99 é 19,7, contra 16,7 disponíveis (`planos/6.7-velocidade.md`) | 6 |
 | 8 | Como tratar suspender, retomar e botão PS? | Teste | 7 |

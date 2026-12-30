@@ -8,28 +8,30 @@ Marcas: `[ ]` a fazer, `[~]` em andamento, `[x]` feito, `[!]` bloqueado. "Dep." 
 
 ## Retomar daqui
 
-Escrito em 2026-12-29, 20 h 30. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
+Escrito em 2026-12-29, depois da rodada da 6.7h. Trocar este bloco a cada marco: a pessoa responsável pediu para registrar e abrir uma sessão nova depois de cada um.
 
-**Pronto:** Brawl jogável no PS5 (Fase 4). A tela inicial escolhe entre Brawl puro, Project+, P+Ex e Brawl Minus, todos a 59,9 fps com 2 lutadores, só com o interpretador, e liga ou desliga mods de arquivo (5.4 e 5.5). O rollback funciona no console e concorda com o PC, mas é lento. O controle de GameCube funciona pelo adaptador (4.12): a pessoa jogou duas lutas inteiras com ele.
+**Pronto:** Brawl jogável no PS5 (Fase 4). A tela inicial escolhe entre Brawl puro, Project+, P+Ex e Brawl Minus, todos a 59,9 fps com 2 lutadores, só com o interpretador, e liga ou desliga mods de arquivo (5.4 e 5.5). O rollback funciona no console e concorda com o PC, mas é lento. O controle de GameCube funciona pelo adaptador (4.12): a pessoa jogou duas lutas inteiras com ele. O JIT, a TLS nativa e o teto de compilação estão no título instalado.
+
+**Esperando a pessoa:** uma luta com o título novo, para aprovar som, controle e imagem na TV. Ver se algum personagem aparece translúcido fora de hora (`planos/6.7-velocidade.md`, resultado no console).
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
 1. **6.7, rollback até a janela do PC, 7 quadros, se possível** (pedido da pessoa responsável; `planos/6.7-velocidade.md`, "Caminho até a janela do PC"). Tudo no PC primeiro, um de cada vez, porque compilar estraga a medida:
-   - **Passo d5, primeira medida: passou no PC.** `BRAWL_RESIM_HIDE=1` e `BRAWL_RESIM_LIGHT_LAST=1` baixam a atualização em 15%, com os mesmos hashes. Falta o console, junto com o d4. `wt-6.7g-refeitos` já está em `ps5` e fica pelas medidas, em `build/`.
-   - **Passo d4, o pico do JIT (em andamento):** a causa é a compilação de até 196 blocos num avanço só. um teto de compilação por quadro resolveu no PC (`ab0115c`). Falta a rodada no console, do `qa`, com o título `wt-6.7h-pico/build/titulo-6.7h/PPSA99412`; se passar, fundir `ps5-6.7h-pico` em `ps5`.
-   - JIT e TLS nativa já estão em `ps5`, medidos no jogo: o quadro refeito caiu de 4,63 para 3,75 ms, com os mesmos hashes do PC. O JIT fica ligado por padrão; `BRAWL_JIT=0` desliga.
-   - O título com os dois é `wt-6.7f-tls-jogo/build/titulo-6.7f-jogo/PPSA99412` (`90e0bd6`). **Não está no console da pessoa:** falta uma luta normal com ele e resolver o pico.
+   - **O próximo é a parte do d5 que pede código:** `dev-plataforma`, segurar o som nos refeitos e não desenhar o menu do host neles. Medir no PC, distância 7, uma rodada por configuração, com o limite fixado antes.
+   - **Depois, o d6:** code variants de vários mods num executável só.
+   - **Decidir com a pessoa** se o desenho mais leve dos refeitos vira o padrão: `BRAWL_RESIM_LIGHT_LAST=1` deixa o quadro mal previsto mais um quadro na tela. Só aparece com rollback.
+   - **Onde está hoje:** voltar 3 quadros leva 14,9 ms na mediana e 19,7 no p99, contra 16,7 disponíveis, com `BRAWL_RESIM_HIDE=1` e `BRAWL_RESIM_LIGHT_LAST=1`, que não são o padrão. O pico do JIT (d4) está resolvido por um teto de compilação por quadro e já está em `ps5`.
    - Antes de cada rodada: cópia nova do `userdata` e a trava ligada. O `userdata` da pessoa tem 14 GB, 8 deles do cartão SD montado, em `Cache`.
 2. **Queda do console por lançamentos seguidos:** segunda vez, às 17:36 de 2026-12-29. No máximo 3 lançamentos por sessão; a regra inteira está em `toolchain.md`, seção 6.
 3. **Congelamento abaixo:** esperar que se repita, com a vigia ligada (`ps5/tests/vigia.py <console> <pasta>`, só leitura). Não há o que corrigir sem uma segunda ocorrência.
 
-A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada vez. Ela está com o título da 6.7f (JIT e TLS nativa, `90e0bd6`), sem a spec do P+; o da 4.12 está em `wt-6.7-velocidade/build/titulo-4.12/`.
+A pasta de build do PS5 é `wt-4.8-traducao/build/ps5-game`, uma tarefa de cada vez. Ela está com o título da 6.7h (`ab0115c`), sem a spec do P+, também em `wt-6.7h-pico/build/titulo-6.7h/`; o da 4.12 está em `wt-6.7-velocidade/build/titulo-4.12/`.
 
-**No console:** o título da 4.12 (`eboot.bin` sha256 `5a6ee109…`), com o `userdata` da pessoa: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/`, `-29b/`, `-29c/`, `-29d/` e `-29e/` (a última, inteira, com 14 GB, é de antes da rodada da 6.7f; o console foi devolvido igual a ela, conferido por sha256). Sobrou no console, nosso, `userdata.teste-6.7f`. A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
+**No console:** o título da 6.7h (`eboot.bin` sha256 `5fed040c…`), instalado em 2026-12-29, com o `userdata` da pessoa: Project+ escolhido, metal-mario desligado, a cheat `Tournament settings (Dolphin)` ligada só no Brawl puro. Cópias do save e dos títulos anteriores em `ref/mods/backup-console-2026-12-29/`, `-29b/`, `-29c/`, `-29d/` e `-29e/` (a última, inteira, com 14 GB, é de antes da rodada da 6.7f). Depois da rodada da 6.7h, os 11.143 arquivos do `userdata` da pessoa conferem com a `-29e` por sha256, menos `Cache/sd_card.raw`, tratado à parte (`toolchain.md`, seção 6). O `eboot.bin` da 4.12 (`5a6ee109…`) e o `env.txt` estão também em `-29f/`. Sobrou no console, nosso: `userdata.teste-6.7h`, `userdata.teste-6.7f` (só um `Config.toml`) e três `shot_scMelee+*.bmp` na raiz do título. A pessoa pode jogar entre as sessões: antes de testar, fazer backup novo e devolver o estado que estiver lá.
 
 **Permissões no console:** em 2026-12-29 a pessoa reabriu o ps5upload com `PS5UPLOAD_MCP_ASK=0`, que desliga os pedidos de confirmação dele, e pediu garantia de que nenhum agente apague nada indevido. **Ninguém mais confirma por nós: vale a regra "O que um agente pode mudar no console", em `toolchain.md`, seção 6**, e ela vai em todo pedido ao `qa`. Se o ps5upload for aberto sem a opção, os pedidos voltam, e um pedido sem resposta conta como falha.
 
-**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a suíte de testes do JIT (6.7, passo d1). `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`. `wt-6.7d-jit`, `wt-6.7e-tls` e `wt-6.7f-tls-jogo` ficam pelas medidas e pelo título, em `build/`.
+**Worktrees já fundidas em `ps5`:** `wt-5.4-gestor-de-mods` e `wt-1.5-pplus` ficaram só pelo que está em `build/`, fora do git: os roteiros do build de teste da tela inicial e o jogo de PC com a spec do P+. O Project+ está em `/data/homebrew/PPSA99412/userdata.pplus`, com `NAND.*` e seis `rb-*.csv` de teste nossos. `PPSA99413` é a suíte de testes do JIT (6.7, passo d1). `wt-4.12-adaptador-gc` também já está em `ps5` e fica pelos registros do congelamento, em `build/qa-4.12c/`. `wt-6.7d-jit`, `wt-6.7e-tls`, `wt-6.7f-tls-jogo`, `wt-6.7g-refeitos` e `wt-6.7h-pico` ficam pelas medidas e pelos títulos, em `build/`. A branch `ps5-6.7h-medidas` guarda, fora de `ps5`, o medidor de compilação por avanço (`BRAWL_JIT_ADVANCE`), que só funciona no PC.
 
 **Defeito aberto:** com 4 lutadores no Project+, 17 quadros acima de 20 ms numa luta de 75 s, pior 116,7 ms; 5 são montagem de pipelines, 12 sem causa conhecida.
 
