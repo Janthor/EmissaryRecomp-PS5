@@ -333,7 +333,8 @@ Quem impõe isso é `.claude/hooks/trava-do-console.py`, desde que esteja ligado
 
 - **O download de um arquivo muito grande pode vir corrompido.** Em 2026-12-29, o `sd_card.raw` (8,5 GB) baixado por `GET /api/ps5/fs/get`, num pedido só, veio com 1790 bytes errados, nos últimos 16 bytes de blocos de 256 KiB, e com um hash diferente a cada download. O arquivo no console estava certo. Os outros 11.143 arquivos do `userdata`, pela mesma rota, vieram certos. A causa não foi investigada.
 - **Conferir cópia grande pelo BLAKE3:** `files_hash` calcula no console, e o resultado se compara com o BLAKE3 da cópia local. Sem `b3sum` no PC, a `libLLVM` tem as funções `llvm_blake3_*`, que se chamam por `ctypes`.
-- O `sd_card.raw` de `ref/mods/backup-console-2026-12-29e/` está certo (BLAKE3 `6a16a81d…dad2e8`, igual ao do console). O de `-29f/` está corrompido: não usar.
+- **Arquivo muito grande se baixa por `files_download`** (MCP do ps5upload). Na rodada da 6.7i, o `sd_card.raw` veio corrompido de novo por `fs/get` e certo por `files_download`.
+- O `sd_card.raw` muda quando a pessoa joga. O atual está em `ref/mods/backup-console-2026-12-29g/` (BLAKE3 `9f783f41…211c`, igual ao do console). O de `-29e/` é o anterior (`6a16a81d…dad2e8`), e o de `-29f/` está corrompido: não usar.
 - **Esperar o envio terminar antes de renomear a pasta de destino** (`upload_file` e depois `jobs_wait`). Em 2026-12-29, renomear logo após o envio deixou uma pasta a mais com o nome antigo.
 
 ### Ler o klog
