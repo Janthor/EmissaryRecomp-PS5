@@ -17,9 +17,9 @@ Escrito em 2026-12-29, depois da rodada da 6.7h. Trocar este bloco a cada marco:
 **Em aberto, nesta ordem, um agente por tarefa:**
 
 1. **6.7, rollback até a janela do PC, 7 quadros, se possível** (pedido da pessoa responsável; `planos/6.7-velocidade.md`, "Caminho até a janela do PC"). Tudo no PC primeiro, um de cada vez, porque compilar estraga a medida:
-   - **6.7i, som segurado nos refeitos:** pronta no PC (`10582d9`, em `wt-6.7i-som`, ainda fora de `ps5`): refeito escondido 8,8% menor. Falta a rodada no console (`planos/6.7-velocidade.md`, "Passo d5, segunda parte").
-   - **Em andamento, o d6:** code variants junto com o JIT, e de vários mods num executável só (`planos/6.7j-variants.md`). O `qa` mede no PC com a spec do P+ que já existe, na mesma worktree (passo j1).
-   - **A ida ao console junta as duas**, em até 3 lançamentos: o título da 6.7i, o mesmo com a spec do P+, se o j1 passar, e uma luta normal.
+   - **6.7i, som segurado nos refeitos:** pronta no PC (`10582d9`, em `wt-6.7i-som`, ainda fora de `ps5`): refeito escondido 8,8% menor. Em andamento, a rodada no console, com 2 lançamentos, um deles com o amostrador (`planos/6.7-velocidade.md`, "Passo d5, segunda parte").
+   - **O d6 foi abandonado:** com o JIT ligado, as code variants do P+ rendem 0,2% no PC, contra um limite de 7% (`planos/6.7j-variants.md`).
+   - **Depois:** ler a amostra nova com o `consultor` e escolher o próximo alvo. A lista dele só tem o d7, de pouca confiança.
    - **Decidir com a pessoa** se o desenho mais leve dos refeitos vira o padrão: `BRAWL_RESIM_LIGHT_LAST=1` deixa o quadro mal previsto mais um quadro na tela. Só aparece com rollback.
    - **Onde está hoje:** voltar 3 quadros leva 14,9 ms na mediana e 19,7 no p99, contra 16,7 disponíveis, com `BRAWL_RESIM_HIDE=1` e `BRAWL_RESIM_LIGHT_LAST=1`, que não são o padrão. O pico do JIT (d4) está resolvido por um teto de compilação por quadro e já está em `ps5`.
    - Antes de cada rodada: cópia nova do `userdata` e a trava ligada. O `userdata` da pessoa tem 14 GB, 8 deles do cartão SD montado, em `Cache`.
@@ -129,7 +129,7 @@ Para a 4.6: as variáveis de `ps5/tests/replay.sh` entram pelo `/app0/env.txt`, 
 Saída: partida de P+ a 60 fps, sem divergência de checksum contra o replay.
 
 - [x] 5.1 SD virtual em `/app0/userdata`: o P+ abre e luta a 59,9 fps com 2 lutadores, só com o interpretador
-- [ ] 5.2 P+ 3.2.1 com code variants (suspensa: não resolveria o rollback sozinha, 6.4; depende da 6.7)
+- [ ] 5.2 P+ 3.2.1 com code variants (suspensa: com o JIT ligado não rendem nada no PC, `planos/6.7j-variants.md`)
 - [ ] 5.3 Medida e checksum contra o PC
 - [x] 5.4 Gerenciador de mods na tela inicial, antes de o jogo abrir, pedido da pessoa responsável (`planos/5.4-gestor-de-mods.md`). 2026-12-29: Brawl, Project+, P+Ex, Minus e um mod de arquivo escolhidos e jogados no console; cada jogo com as próprias cheats
 - [x] 5.5 Mods de teste: P+Ex, Brawl Minus e um mod de arquivo. 2026-12-29: o save passa de um para outro no PC e no console; os três pacotes lutam a 59,9 fps com 2 lutadores
