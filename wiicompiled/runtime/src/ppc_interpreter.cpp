@@ -2927,6 +2927,19 @@ const void* const* JitRollbackLoopFrameCell() noexcept {
 
 bool JitContinuationPossibleAt(uint32_t pc) noexcept { return GuestCodePatch::ContinuationPossibleAt(pc); }
 
+uint32_t JitBudgetUs() {
+    static const uint32_t us = [] {
+        const char* v = std::getenv("BRAWL_JIT_BUDGET_US");  // read late: the PS5 applies env.txt after static initialization
+        if (v != nullptr && *v != '\0') return static_cast<uint32_t>(std::strtoul(v, nullptr, 10));
+#if defined(MKW_PLATFORM_PS5)
+        return 2000u;
+#else
+        return 0u;
+#endif
+    }();
+    return us;
+}
+
 #if MKW_JIT
 const JitBackend* Backend() { return JitX64Backend(); }
 #else
@@ -2942,6 +2955,13 @@ enum class Mode : uint8_t { Cached, Classic, Verify, Jit };
 // SetEngineOverride's engine (an Engine), or -1 for the environment's choice; SetJitThreshold's count.
 std::atomic<int> g_engineOverride{-1};
 std::atomic<uint32_t> g_jitThreshold{2};
+// The JIT's compile budget a video frame (JitBudgetUs; 0: no cap). A rollback can bring hundreds of blocks to their third
+// entry in one frame, at 30 to 40 us each on a PC and about twice that on the PS5: past the budget a block stays
+// interpreted and compiles in a later frame. One entered kJitHotEntries times compiles anyway, so none stays interpreted
+// for good. No cap before the first frame (NewFrame): a host with no video, as the tests.
+constexpr uint32_t kJitHotEntries = 1024;
+std::atomic<bool> g_jitFramed{false};
+std::atomic<uint64_t> g_jitSpentNs{0};
 std::atomic<bool> g_fastJitReady{false};
 EnterDirectFn g_enterDirect = nullptr;
 
@@ -2951,17 +2971,20 @@ Mode JitOrCached() {
     return jit ? Mode::Jit : Mode::Cached;
 }
 
+// What the environment asks for; Jit whether or not this build has a backend (asking would make one).
+Mode EnvironmentMode() {
+    const char* interp = std::getenv("BRAWL_INTERP");
+    if (interp != nullptr && std::strcmp(interp, "classic") == 0) return Mode::Classic;
+    const char* verify = std::getenv("BRAWL_INTERP_VERIFY");
+    if (verify != nullptr && *verify && *verify != '0') return Mode::Verify;
+    const char* jit = std::getenv("BRAWL_JIT");
+    if (jit != nullptr && std::strcmp(jit, "0") == 0) return Mode::Cached;
+    return Mode::Jit;
+}
+
 // The engine the environment chooses (what InterpreterMode answers with no override set).
 Mode DefaultMode() {
-    static const Mode mode = [] {
-        const char* interp = std::getenv("BRAWL_INTERP");
-        if (interp != nullptr && std::strcmp(interp, "classic") == 0) return Mode::Classic;
-        const char* verify = std::getenv("BRAWL_INTERP_VERIFY");
-        if (verify != nullptr && *verify && *verify != '0') return Mode::Verify;
-        const char* jit = std::getenv("BRAWL_JIT");
-        if (jit != nullptr && std::strcmp(jit, "0") == 0) return Mode::Cached;
-        return JitOrCached();
-    }();
+    static const Mode mode = EnvironmentMode() == Mode::Jit ? JitOrCached() : EnvironmentMode();
     return mode;
 }
 
@@ -2978,6 +3001,9 @@ Mode InterpreterMode() {
 
 // Compiles a block the dispatcher has entered often enough (once: a block the backend turns down stays interpreted).
 MKW_PPC_NO_INLINE void CompileBlock(BlockCache& cache, const JitBackend& backend, Block& b) {
+    const uint64_t budget = g_jitFramed.load(std::memory_order_relaxed) ? uint64_t{detail::JitBudgetUs()} * 1000u : 0;
+    if (budget != 0 && g_jitSpentNs.load(std::memory_order_relaxed) >= budget && b.entries < kJitHotEntries) return;
+    const auto start = budget != 0 ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     if (diag::ChurnOn()) {
         diag::Add(diag::kCompileCalls);
         diag::AddKey(diag::kTCompile, b.start);
@@ -2988,6 +3014,10 @@ MKW_PPC_NO_INLINE void CompileBlock(BlockCache& cache, const JitBackend& backend
     if (b.jitState == 1 && b.jitGuarded) BlockCache::NoteGuardedBlock(b);
 #endif
     cache.UpdateOverLimit();
+    if (budget != 0)
+        g_jitSpentNs.fetch_add(static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                         std::chrono::steady_clock::now() - start).count()),
+                               std::memory_order_relaxed);
 }
 
 // Everything Run keeps per thread, behind one plain thread_local pointer. A thread_local with a constructor or
@@ -3031,6 +3061,10 @@ void DumpRecentBranches() {
     RT_LOGF(RT_TAG_RUNTIME, "interpreter: last %u branch targets on this thread, oldest first:%s\n", count, trail.c_str());
 }
 
+bool detail::JitChosenByEnvironment() {
+    return EnvironmentMode() == Mode::Jit && TracePcs().empty() && !BlockCache::Stats();
+}
+
 bool Enabled() { return g_enabled.load(std::memory_order_relaxed); }
 bool JitAvailable() { return Backend() != nullptr; }
 void SetEngineOverride(Engine engine) {
@@ -3042,6 +3076,10 @@ void ClearEngineOverride() {
     g_fastJitReady.store(false, std::memory_order_release);
 }
 void SetJitThreshold(uint32_t entries) { g_jitThreshold.store(entries, std::memory_order_relaxed); }
+void NewFrame() {
+    g_jitSpentNs.store(0, std::memory_order_relaxed);
+    g_jitFramed.store(true, std::memory_order_relaxed);
+}
 void SetEnabled(bool enabled) { g_enabled.store(enabled, std::memory_order_relaxed); }
 uint64_t InstructionCount() {
     std::lock_guard<std::mutex> lock(g_countersMutex);

@@ -313,12 +313,32 @@ void TestCodeLimit() {
     for (int i = 0; i < 3; ++i) CHECK(Run(kCodeBase) == 100);
 }
 
+// The compile budget (BRAWL_JIT_BUDGET_US, set to 1 us in main): no cap before the first frame, which the tests above
+// ran without; then the first block of a frame compiles and the next stays interpreted until another frame, or until it
+// was entered often enough.
+void TestCompileBudget() {
+    constexpr uint32_t base = kCodeBase + 0x40000u;
+    for (uint32_t i = 0; i < 3; ++i) Place(base + 0x100u * i, 1);
+    const uint64_t before = JitX64GetStats().compiled;
+    PpcInterpreter::NewFrame();
+    CHECK(Run(base) == 1 && Run(base + 0x100) == 1);
+    CHECK(JitX64GetStats().compiled == before + 1);
+    PpcInterpreter::NewFrame();
+    CHECK(Run(base + 0x100) == 1);
+    CHECK(JitX64GetStats().compiled == before + 2);
+    for (int i = 0; i < 1000; ++i) Run(base + 0x200);  // this frame's budget is spent
+    CHECK(JitX64GetStats().compiled == before + 2);
+    for (int i = 0; i < 100; ++i) CHECK(Run(base + 0x200) == 1);
+    CHECK(JitX64GetStats().compiled == before + 3);
+}
+
 }  // namespace
 
 int main() {
     // A small limit so the third test drops the cache a few times (read once, on the interpreter's first outermost Run).
     setenv("BRAWL_JIT_CODE_LIMIT", "100000", 1);
     setenv("BRAWL_JIT_STATS", "1", 1);  // the inline cache's hit and miss counters exist only with it (read once, at the first compile)
+    setenv("BRAWL_JIT_BUDGET_US", "1", 1);
     Memory::Init(0x200000);
     TranslatedFunctionRegistry::Finalize();
     if (!PpcInterpreter::JitAvailable()) {
@@ -332,6 +352,7 @@ int main() {
     TestSelfLoop();
     TestInlineCache();
     TestCodeLimit();
+    TestCompileBudget();  // last: from its first NewFrame on, the process has a budget
 #if defined(_WIN32) && defined(__x86_64__)
     CHECK(PpcInterpreter::detail::JitX64UnwindTableTest());  // the function tables (Windows with kDirectCalls)
 #endif

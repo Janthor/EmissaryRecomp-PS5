@@ -373,6 +373,10 @@ const FastEntrySlot* JitThreadFastEntries() noexcept;
 const JitBackend* Backend();
 #if MKW_JIT
 const JitBackend* JitX64Backend();
+// Whether the environment leaves the engine on the JIT (what the boot log says). Makes no backend.
+bool JitChosenByEnvironment();
+// The microseconds of compiling a video frame may spend, 0 for no cap (BRAWL_JIT_BUDGET_US; the PS5 caps by default).
+uint32_t JitBudgetUs();
 #endif
 
 // --- what compiled code calls ---------------------------------------------------------------------------------------

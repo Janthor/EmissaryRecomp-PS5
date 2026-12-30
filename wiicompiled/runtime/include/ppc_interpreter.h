@@ -29,6 +29,8 @@ void SetEngineOverride(Engine engine);
 void ClearEngineOverride();
 // Tests: a block is compiled once it has been entered this many times (0: before its first run).
 void SetJitThreshold(uint32_t entries);
+// A video frame the person sees has started (a VI retrace outside rollback's replays): the JIT's compile budget is per one.
+void NewFrame();
 // MKW_INTERP_PROFILE=1 builds with BRAWL_INTERP_PROFILE=<prefix> (a diagnostic; empty otherwise): write the per-entry
 // and per-PC interpreter profile of the segment since the last dump to <prefix>.<n>.<label>.txt, and count a frame.
 void ProfileDump(const char* label);
