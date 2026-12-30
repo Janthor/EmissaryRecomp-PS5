@@ -17,7 +17,8 @@ Escrito em 2026-12-29, depois da rodada da 6.7i. Trocar este bloco a cada marco:
 **Em aberto, nesta ordem, um agente por tarefa:**
 
 1. **6.7, rollback até a janela do PC, 7 quadros, se possível** (pedido da pessoa responsável; `planos/6.7-velocidade.md`, "Caminho até a janela do PC"). Tudo no PC primeiro, um de cada vez, porque compilar estraga a medida:
-   - **O próximo é escolher o alvo, com o `consultor`:** a lista dele acabou, menos o d7, de pouca confiança. Levar a ele a amostra nova e as 20 atualizações mais lentas (`planos/6.7-velocidade.md`, "Passo d5, segunda parte", resultado no console). Duas perguntas: o que baixa os 56% de funções traduzidas espalhadas e os 15% de código do JIT; e por que as atualizações lentas caem sempre nos mesmos quadros, porque é o p99 que falta, de 18,6 para 16,7 ms.
+   - **Em andamento, 6.7k:** teto de compilação do JIT de 2000 para 500 µs e duas medidas novas no `rollback_cost.py` (`planos/6.7k-teto.md`, `wt-6.7k-teto`). As atualizações lentas são quadros de golpe, em que o JIT ainda gasta o teto inteiro (parecer do `consultor`, 2026-12-30).
+   - **Depois dela, a 6.7 para e a rede começa (6.1 a 6.3):** só a rede dirá a que distância as voltas acontecem. O d7 e os 7 quadros voltam com esses números.
    - **6.7i, som segurado nos refeitos:** pronta e em `ps5`, aprovada no console.
    - **O d6 foi abandonado:** com o JIT ligado, as code variants do P+ rendem 0,2% no PC, contra um limite de 7% (`planos/6.7j-variants.md`).
    - **Decidir com a pessoa** se o desenho mais leve dos refeitos vira o padrão: `BRAWL_RESIM_LIGHT_LAST=1` deixa o quadro mal previsto mais um quadro na tela. Só aparece com rollback.
