@@ -4,12 +4,20 @@
 > below is the original project's README and describes the PC builds.
 >
 > - **Not ready to install.** There is no release and no installer.
-> - **Where it stands:** on firmware 14.42 it runs as a title, with Brawl and Project+ at 59.9 fps with two
+> - **Where it stands:** on firmware 14.42 it runs as a title, with Brawl, Project+, Project+Ex and Brawl minus at 59.9 fps (full speed) with four
 >   fighters. Online play does not work on the console yet.
 > - **No game data is included.** You need your own copy of the game disc.
 > - Based on [EmissaryRecomp](https://github.com/kalomaze/EmissaryRecomp) v0.7.40 (commit `1db3728`), itself a
 >   fork of [Brawl Recompiled](https://github.com/josiahg2502-glitch/BrawlRecompiled).
 > - Port notes, in Portuguese: [`docs/ps5/`](docs/ps5/).
+
+> **Features:**
+> - Mods supported on PS5 as well. PC already had this.
+> - Gamecube Controller official adapter working on PS5.
+> - Rollback under testing/optimizing phase, PS5 can currently safely roll back up to 4 frames within the frametime budget (against PC's maximum 7 frames).
+> - Mod manager on startup screen before the game loads. This is new to the PS5 port, before you needed to go ingame, open the recomp's mod menu, and then restart the port with the changes.
+> - Dualsense adaptive triggers simulating Gamecube Controller trigger clicks.
+> - 120hz + VRR Support. PC Port already supported these display outputs, just ported to work on PS5 as well.
 
 A native PC port of **Super Smash Bros. Brawl** (Wii, 2008), made by statically recompiling the game's PowerPC code
 (main.dol and all 126 `.rel` modules) to C++ with [WiiCompiled](https://github.com/patchzyy/Wiicompiled). No
