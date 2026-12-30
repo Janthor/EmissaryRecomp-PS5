@@ -1,5 +1,16 @@
 # Brawl Recompiled
 
+> **PS5 port: unofficial work in progress.** This is a working fork with a native PlayStation 5 port. The text
+> below is the original project's README and describes the PC builds.
+>
+> - **Not ready to install.** There is no release and no installer.
+> - **Where it stands:** on firmware 14.42 it runs as a title, with Brawl and Project+ at 59.9 fps with two
+>   fighters. Online play does not work on the console yet.
+> - **No game data is included.** You need your own copy of the game disc.
+> - Based on [EmissaryRecomp](https://github.com/kalomaze/EmissaryRecomp) v0.7.40 (commit `1db3728`), itself a
+>   fork of [Brawl Recompiled](https://github.com/josiahg2502-glitch/BrawlRecompiled).
+> - Port notes, in Portuguese: [`docs/ps5/`](docs/ps5/).
+
 A native PC port of **Super Smash Bros. Brawl** (Wii, 2008), made by statically recompiling the game's PowerPC code
 (main.dol and all 126 `.rel` modules) to C++ with [WiiCompiled](https://github.com/patchzyy/Wiicompiled). No
 emulator: the game runs as a native Windows, Linux or macOS (Apple silicon) program.
