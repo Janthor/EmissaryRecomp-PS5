@@ -587,6 +587,8 @@ void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool servic
         WriteGuestStateLocked();
     }
 
+    if (!DetClock::RollbackResimulating()) PpcInterpreter::NewFrame();  // replays spend the budget of the frame they are in
+
     // Deterministic mode: this retrace starts a frame. Fingerprint guest memory as the previous
     // frame left it, then latch every channel's input for the new one before any guest code reads it.
     if (DetClock::Enabled()) {
