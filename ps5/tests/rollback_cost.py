@@ -6,6 +6,8 @@ uso: rollback_cost.py gerar <controles.brpad> [quadros=1200] [semente=1]
 Uma "atualização" é o que roda por quadro mostrado: carregar, refazer (distância - 1 quadros), mostrar e salvar
 cada um. O tempo de um avanço é advance_ns - pace_ns. Só entram as atualizações que carregam um estado (a
 distância 0 não carrega: entram todas menos a primeira, que grava a base inteira).
+Saem também as atualizações acima do quadro (1001/60 ms) por minuto de jogo e o maior atraso acumulado (cada
+atualização soma o total dela menos o quadro, sem descer de zero).
 O quadro refeito sai também partido em dois: os escondidos (todos menos o último de cada atualização) e o último.
 """
 import csv, math, random, statistics, struct, sys
@@ -90,6 +92,19 @@ def resumo(amostras):
     return (statistics.median(s) / 1e6, s[math.ceil(0.99 * len(s)) - 1] / 1e6, s[-1] / 1e6)
 
 
+QUADRO = 1001 / 60 * 1e6  # ns
+
+
+def atraso(totais):
+    """(atualizações acima do quadro por minuto de jogo, maior atraso acumulado em ms)."""
+    acumulado = maior = 0
+    for total in totais:
+        acumulado = max(0, acumulado + total - QUADRO)
+        maior = max(maior, acumulado)
+    minutos = len(totais) * QUADRO / 60e9  # tempo de jogo que as atualizações medidas representam
+    return (sum(t > QUADRO for t in totais) / minutos, maior / 1e6)
+
+
 def medir(todas):
     medidas = [a for a in todas if a["carregar"]] or todas[1:]
     return {
@@ -102,16 +117,19 @@ def medir(todas):
         "salvar": resumo([n for a in medidas for n in a["salvar"]]),
         "carregar": resumo([n for a in medidas for n in a["carregar"]]),
         "ATUALIZAÇÃO": resumo([a["total"] for a in medidas]),
+        "atraso": atraso([a["total"] for a in medidas]),
     }
 
 
 def resumir(caminhos):
     for caminho in caminhos:
         m = medir(ler(caminho))
+        por_minuto, maior = m.pop("atraso")
         print(f"{caminho}: {m.pop('atualizacoes')} atualizações, {m.pop('avancos')} avanços por atualização")
         print(f"  {'ms':17} {'mediana':>8} {'p99':>8} {'máximo':>8}")
         for nome, v in m.items():
             print(f"  {nome:17} " + (" ".join(f"{x:8.2f}" for x in v) if v else f"{'-':>8}"))
+        print(f"  acima do quadro por minuto: {por_minuto:.2f}; maior atraso acumulado: {maior:.2f} ms")
 
 
 def self_test():
@@ -140,6 +158,11 @@ def self_test():
     d4 = medir([{"carregar": [ms], "salvar": [ms], "refeito": [1 * ms, 2 * ms, 7 * ms], "mostrado": ms, "total": ms}])
     assert d4["refeito escondido"] == (1.5, 2.0, 2.0) and d4["último refeito"] == (7.0, 7.0, 7.0)
     assert resumo(list(range(0, 200_000_000, ms)))[1] == 197.0 and resumo([]) is None
+    q = QUADRO
+    # exatamente um quadro não conta; o atraso soma, desce e não passa de zero para baixo
+    por_minuto, maior = atraso([q, q + 2 * ms, q + 3 * ms, q - 4 * ms, q - 9 * ms, q + ms])
+    assert math.isclose(por_minuto, 3 / (6 * q / 60e9)) and math.isclose(maior, 5.0)
+    assert atraso([ms, ms]) == (0.0, 0.0) and m["atraso"][0] > 0
     try:
         atualizacoes(trace, eventos[:4])
     except ValueError:
