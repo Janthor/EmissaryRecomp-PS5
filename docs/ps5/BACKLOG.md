@@ -72,11 +72,9 @@ A 2.7 está parada: o script dela (`ps5-2.7-testes`, em `wt-2.6-cola`, fora de `
 
 A 2.7 usa os 26 títulos do `ps5/tools/build.sh`. Previsto, lido no código: `gecko_handler` abre um arquivo por caminho do PC, os testes que usam `/tmp` podem falhar e as variantes por variável de ambiente precisam do `env.txt` da 2.6.
 
-Falta na 2.1: repetir do zero com a versão final. A pasta vazia passou (1 min 58 s) antes de entrarem o segundo SDK e a correção do `compiler-rt`.
-
 | | ID | Tarefa | Papel | Dep. | Pronto quando |
 |---|---|---|---|---|---|
-| [~] | 2.1 | `ps5/tools/setup.sh`: revisões fixas, zlib com espelho, `compiler-rt` sem AVX-512 | dev-plataforma | | Monta tudo do zero em pasta vazia |
+| [x] | 2.1 | `ps5/tools/setup.sh`: revisões fixas, zlib com espelho, `compiler-rt` sem AVX-512 | dev-plataforma | | Monta tudo do zero em pasta vazia. 2026-12-30: 2 min 6 s, com as revisões e os hashes certos; nenhum título foi compilado com a pasta nova |
 | [x] | 2.2 | `ps5/tools/check-elf.sh`: recusar AVX-512 fora do BLAKE3 | dev-plataforma | | Reprova o ELF ruim e aprova o bom. 2026-12-28: `test-check-elf.sh` passa |
 | [x] | 2.3 | Teste de fibras: título mínimo com o libco do runtime | dev-plataforma, qa | 2.1 | Um milhão de trocas no 14.42, ou plano B aplicado. 2026-12-28: 19,3 ms, 3 rodadas |
 | [x] | 2.4 | Teste de memória: `mkw_lean_window_tests` sobre `ps5_shm` e `ps5_vrange` | dev-plataforma, qa | 2.1 | Passa no 14.42, espelhos da MEM1 compartilhados. 2026-12-28: 3 rodadas |

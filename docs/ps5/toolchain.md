@@ -231,7 +231,7 @@ São dois SDKs. O do RADV é antigo para o port: não tem `ps5_vrange_commit` ne
 
 O script baixa as revisões da tabela (menos o PS5_VulkanTemplate), o zlib e o `compiler-rt`, confere os hashes e gera o SDK, o `libc.prx`, o `ps5-native-tool` e o RADV release. Ao final, imprime as variáveis para o build de um título. O que já está na revisão certa não é refeito.
 
-Medido em 2026-12-28, em pasta vazia, com 5 jobs: 1 min 58 s e 2,1 GB. O `libc.prx` saiu com o SHA-256 que o PS5_Vulkan documenta (`e6ff45d1...a0036`).
+Medido em 2026-12-30, com a versão final, em pasta vazia e com 5 jobs: 2 min 6 s e 2,1 GB; rodar de novo leva menos de 1 s. Fora da pasta, ele só usa uma pasta temporária, que apaga, e o `~/.wget-hsts` do `wget`. O `libc.prx` saiu com o SHA-256 que o PS5_Vulkan documenta (`e6ff45d1...a0036`).
 
 Depois do `setup.sh`, para compilar o runtime, o Aurora, o SDL3 e os testes do runtime:
 
