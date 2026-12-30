@@ -110,7 +110,7 @@ Se o console não der memória executável, o jogo segue no interpretador. As co
 
 ### 2.9 Rede (decidida, Fase 6)
 
-Sockets BSD, com `ps5_getaddrinfo` da camada. A troca de `popen("curl")` no matchmaker fica para a Fase 6. A rede do Switch não é caminho testado.
+Sockets BSD. O `ps5_getaddrinfo` da camada só devolve erro, então a resolução de nomes é nossa, provavelmente sobre o `sceNetResolver` (`planos/6.1-rede.md`). A troca de `popen("curl")` no matchmaker fica para a Fase 6. A rede do Switch não é caminho testado.
 
 ### 2.10 O que fica desligado
 

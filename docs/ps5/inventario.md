@@ -112,7 +112,7 @@ Contagem dos arquivos ou grupos com nome nas tabelas, cada um na classe mais pes
 | arquivo:linha | API | Para que serve | Horizon? | Classe | Nota |
 |---|---|---|---|---|---|
 | `rt/include/platform/socket.h:9-71` | sockets BSD, `fcntl`, `SO_NOSIGPIPE`, `TCP_NODELAY` | base comum | sim | funciona | `socket` em `libkernel*`; `SO_NOSIGPIPE` no header |
-| `rt/src/netplay/net_socket.cpp:156,179-210,723,850-857` | `getaddrinfo`, UDP, `poll`, `bind` | netplay lockstep | sim (`:33,913`) | verificar no console | `getaddrinfo` só tem stub em `libScePosixForWebKit`; a camada dá `ps5_getaddrinfo` |
+| `rt/src/netplay/net_socket.cpp:156,179-210,723,850-857` | `getaddrinfo`, UDP, `poll`, `bind` | netplay lockstep | sim (`:33,913`) | verificar no console | `getaddrinfo` só tem stub em `libScePosixForWebKit`; o `ps5_getaddrinfo` da camada só devolve `EAI_FAIL` |
 | `rt/src/netplay/net_socket.cpp:920-938` | `getifaddrs` | IPs locais e broadcast | sim (`gethostid`, `:913-919`) | verificar no console | stub em `libSceLibcInternal` |
 | `rt/src/netplay/net_socket.cpp:425-443` | `mkstemp`, `popen("curl")` | hello do matchmaker | sim (`horizon.c`, `popen`) | substituir | sem `popen`/`curl` no PS5 |
 | `rt/src/brawl_rollback_udp.cpp:29-64` | UDP | rollback | n/a | funciona | |

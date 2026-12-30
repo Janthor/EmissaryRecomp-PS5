@@ -216,7 +216,7 @@ Se o título enxerga `/mnt/usb*`: o README do Dusklight diz que o título só v�
 
 | Problema | mkwii-ps5 | PS5_Dusklight | Usar no nosso | Licença/obs. |
 |---|---|---|---|---|
-| DNS | `getaddrinfo` próprio sobre `sceNetResolver` (`M/ps5/runtime/dns_native_ps5.cpp:21-42`) | Desligada; `getnameinfo` falha (`D/ps5/src/shims.c:97`) | `ps5_getaddrinfo` da plataforma; mkwii como reserva | GPL-3.0-only |
+| DNS | `getaddrinfo` próprio sobre `sceNetResolver` (`M/ps5/runtime/dns_native_ps5.cpp:21-42`) | Desligada; `getnameinfo` falha (`D/ps5/src/shims.c:97`) | Um próprio, sobre `sceNetResolver`: o `ps5_getaddrinfo` da plataforma só devolve `EAI_FAIL` | GPL-3.0-only |
 | Sockets | `inet_addr` trocado por `htonl` (`wiicompiled-ps5-platform-services.patch`) | | Aplicar também (o trecho aplica em `network_socket.cpp:106,118`) | |
 | Netplay | Online indisponível (`M/README.md`) | | `E/runtime/src/netplay/net_socket.cpp` precisa ser testado; nenhum precedente lido usa rede em jogo | |
 | Aleatório | `sceRandomGetRandomNumber`, módulo `0x00ba` (`random_ps5.cpp:21,37`) | `ps5_arc4random` | Plataforma | |

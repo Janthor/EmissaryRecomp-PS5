@@ -137,7 +137,7 @@ Saída: partida de P+ a 60 fps, sem divergência de checksum contra o replay.
 
 Saída: 10 partidas PS5 contra PC sem dessincronizar.
 
-- [ ] 6.1 `net_socket.cpp` no PS5: UDP, resolução de nomes, IP local, broadcast
+- [~] 6.1 `net_socket.cpp` no PS5: UDP, resolução de nomes, IP local, broadcast (`planos/6.1-rede.md`, `wt-6.1-rede`). Primeiro, um título que mede cada peça no console
 - [ ] 6.2 Lockstep em LAN
 - [ ] 6.3 Matchmaker sem `popen("curl")`
 - [x] 6.4 Medir o custo do rollback por distância (`planos/6.4-custo-rollback.md`): 20,6 ms para voltar 3 quadros no P+ (distância 4 do teste), contra 16,7 disponíveis
