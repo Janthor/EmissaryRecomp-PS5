@@ -14,7 +14,7 @@ Escrito em 2026-12-30, depois da rodada da 6.7k. Trocar este bloco a cada marco:
 
 **Título da 6.7h aprovado em 2026-12-29:** a pessoa responsável jogou uma luta com ele e não notou defeito de controle, som ou imagem.
 
-**Em aberto, um agente por tarefa. Primeiro a rede:** 6.1, em andamento em `wt-6.1-rede` (`planos/6.1-rede.md`): um título mede cada peça de rede no console antes de o runtime mudar. Depois:
+**Em aberto, um agente por tarefa. Primeiro a rede:** 6.1, em andamento em `wt-6.1-rede` (`planos/6.1-rede.md`): um título mede cada peça de rede no console antes de o runtime mudar. **O título está pronto e o próximo passo é o `qa` rodá-lo no console (passo b), depois de a pessoa responsável liberar o console no `ufw` do PC.** O firewall também atrapalharia a 6.2. Depois:
 
 1. **6.7, rollback até a janela do PC, 7 quadros, se possível** (pedido da pessoa responsável; `planos/6.7-velocidade.md`, "Caminho até a janela do PC"). Tudo no PC primeiro, um de cada vez, porque compilar estraga a medida:
    - **Parada desde 2026-12-30, e a rede passou à frente (6.1 a 6.3):** só ela dirá a que distância as voltas acontecem. O d7 e os 7 quadros voltam com esses números.
