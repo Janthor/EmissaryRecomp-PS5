@@ -17,8 +17,9 @@ Escrito em 2026-12-29, depois da rodada da 6.7h. Trocar este bloco a cada marco:
 **Em aberto, nesta ordem, um agente por tarefa:**
 
 1. **6.7, rollback até a janela do PC, 7 quadros, se possível** (pedido da pessoa responsável; `planos/6.7-velocidade.md`, "Caminho até a janela do PC"). Tudo no PC primeiro, um de cada vez, porque compilar estraga a medida:
-   - **Em andamento, a parte do d5 que pede código:** `dev-plataforma`, em `wt-6.7i-som`, segura o som nos refeitos e não desenha o menu do host neles. Limites em `planos/6.7-velocidade.md`, "Passo d5, segunda parte".
-   - **Depois, o d6:** code variants junto com o JIT, e de vários mods num executável só (`planos/6.7j-variants.md`). Começa por medir com a spec do P+ que já existe, sem código novo (`qa`, no PC).
+   - **6.7i, som segurado nos refeitos:** pronta no PC (`10582d9`, em `wt-6.7i-som`, ainda fora de `ps5`): refeito escondido 8,8% menor. Falta a rodada no console (`planos/6.7-velocidade.md`, "Passo d5, segunda parte").
+   - **Em andamento, o d6:** code variants junto com o JIT, e de vários mods num executável só (`planos/6.7j-variants.md`). O `qa` mede no PC com a spec do P+ que já existe, na mesma worktree (passo j1).
+   - **A ida ao console junta as duas**, em até 3 lançamentos: o título da 6.7i, o mesmo com a spec do P+, se o j1 passar, e uma luta normal.
    - **Decidir com a pessoa** se o desenho mais leve dos refeitos vira o padrão: `BRAWL_RESIM_LIGHT_LAST=1` deixa o quadro mal previsto mais um quadro na tela. Só aparece com rollback.
    - **Onde está hoje:** voltar 3 quadros leva 14,9 ms na mediana e 19,7 no p99, contra 16,7 disponíveis, com `BRAWL_RESIM_HIDE=1` e `BRAWL_RESIM_LIGHT_LAST=1`, que não são o padrão. O pico do JIT (d4) está resolvido por um teto de compilação por quadro e já está em `ps5`.
    - Antes de cada rodada: cópia nova do `userdata` e a trava ligada. O `userdata` da pessoa tem 14 GB, 8 deles do cartão SD montado, em `Cache`.
