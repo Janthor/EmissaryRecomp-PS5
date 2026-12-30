@@ -12,12 +12,12 @@ Escrito em 2026-12-29, depois da rodada da 6.7h. Trocar este bloco a cada marco:
 
 **Pronto:** Brawl jogável no PS5 (Fase 4). A tela inicial escolhe entre Brawl puro, Project+, P+Ex e Brawl Minus, todos a 59,9 fps com 2 lutadores, só com o interpretador, e liga ou desliga mods de arquivo (5.4 e 5.5). O rollback funciona no console e concorda com o PC, mas é lento. O controle de GameCube funciona pelo adaptador (4.12): a pessoa jogou duas lutas inteiras com ele. O JIT, a TLS nativa e o teto de compilação estão no título instalado.
 
-**Esperando a pessoa:** uma luta com o título novo, para aprovar som, controle e imagem na TV. Ver se algum personagem aparece translúcido fora de hora (`planos/6.7-velocidade.md`, resultado no console).
+**Título da 6.7h aprovado em 2026-12-29:** a pessoa responsável jogou uma luta com ele e não notou defeito de controle, som ou imagem.
 
 **Em aberto, nesta ordem, um agente por tarefa:**
 
 1. **6.7, rollback até a janela do PC, 7 quadros, se possível** (pedido da pessoa responsável; `planos/6.7-velocidade.md`, "Caminho até a janela do PC"). Tudo no PC primeiro, um de cada vez, porque compilar estraga a medida:
-   - **O próximo é a parte do d5 que pede código:** `dev-plataforma`, segurar o som nos refeitos e não desenhar o menu do host neles. Medir no PC, distância 7, uma rodada por configuração, com o limite fixado antes.
+   - **Em andamento, a parte do d5 que pede código:** `dev-plataforma`, em `wt-6.7i-som`, segura o som nos refeitos e não desenha o menu do host neles. Limites em `planos/6.7-velocidade.md`, "Passo d5, segunda parte".
    - **Depois, o d6:** code variants de vários mods num executável só.
    - **Decidir com a pessoa** se o desenho mais leve dos refeitos vira o padrão: `BRAWL_RESIM_LIGHT_LAST=1` deixa o quadro mal previsto mais um quadro na tela. Só aparece com rollback.
    - **Onde está hoje:** voltar 3 quadros leva 14,9 ms na mediana e 19,7 no p99, contra 16,7 disponíveis, com `BRAWL_RESIM_HIDE=1` e `BRAWL_RESIM_LIGHT_LAST=1`, que não são o padrão. O pico do JIT (d4) está resolvido por um teto de compilação por quadro e já está em `ps5`.
@@ -66,6 +66,8 @@ Saída: uma partida completa no PC, vanilla e P+ com code variants.
 Saída: o klog mostra o loop principal do jogo rodando.
 
 A 2.3 e a 2.4 são um só título, `ps5/tests` (`PPSA99413`). A 2.6 e a 3.1 andam juntas: a 2.6 mexe em `ps5/src/`, `ps5/sce_sys/` e no fim do `ps5/tools/build.sh`; a 3.1, em `ps5/sdl/`, `ps5/patches/` e nas opções do SDL em `ps5/cmake/ps5-title.cmake`.
+
+A 2.7 está parada: o script dela (`ps5-2.7-testes`, em `wt-2.6-cola`, fora de `ps5`) lança um título por teste, e o limite é de 3 lançamentos por sessão de console (`toolchain.md`, seção 6). Para retomar, juntar os testes num título só, como em `ps5/tests/jit_suite.cpp`.
 
 A 2.7 usa os 26 títulos do `ps5/tools/build.sh`. Previsto, lido no código: `gecko_handler` abre um arquivo por caminho do PC, os testes que usam `/tmp` podem falhar e as variantes por variável de ambiente precisam do `env.txt` da 2.6.
 
